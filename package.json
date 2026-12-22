@@ -1,0 +1,42 @@
+{
+  "name": "axolotl",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Engine-agnostic benchmark for web proxy behavior",
+  "engines": {
+    "node": ">=24"
+  },
+  "bin": {
+    "axolotl": "./bin/axolotl.mjs"
+  },
+  "files": [
+    "bin",
+    "dist",
+    "public",
+    "axolotl.config.example.json",
+    "README.md",
+    "SECURITY.md"
+  ],
+  "scripts": {
+    "build:cli": "tsc -p tsconfig.build.json",
+    "build:web": "vite build",
+    "build": "npm run typecheck && npm run build:cli && npm run build:web",
+    "typecheck": "tsc --noEmit",
+    "lint": "node scripts/lint.mjs",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "dev": "vite",
+    "start": "node dist/cli/main.js"
+  },
+  "dependencies": {
+    "@m3e/web": "2.16.0",
+    "playwright": "1.66.1"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "typescript": "5.9.3",
+    "vite": "8.4.5",
+    "vitest": "5.1.2"
+  }
+}

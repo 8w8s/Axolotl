@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Frame child</title></head>
+<body data-fixture="child"><p>child-ok</p><script>
+try {
+  localStorage.setItem("axolotl-frame", "frame-storage-ok");
+  document.cookie = "frame_cookie=cookie-ok; SameSite=Lax; path=/";
+  parent.postMessage({ source: "axolotl-child-message", id: "iframe-postmessage", value: { child: "child-ok", origin: location.origin } }, "*");
+  parent.postMessage({ source: "axolotl-child-message", id: "iframe-storage", value: { local: localStorage.getItem("axolotl-frame"), cookie: document.cookie } }, "*");
+} catch (error) {
+  parent.postMessage({ source: "axolotl-child-message", id: "iframe-storage", value: { error: String(error), cookie: "" } }, "*");
+}
+</script></body></html>

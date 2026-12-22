@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Cache fixture</title></head>
+<body><script src="./fixture.js"></script><script>
+(async () => {
+  const secondary = new URLSearchParams(location.search).get("secondary");
+  if (!secondary) {
+    window.axolotlPublish("security-cache", { status: "unknown", reason: "No second controlled origin is available", actual: {} });
+    return;
+  }
+  const actual = { primary: "unknown", secondary: "unknown" };
+  try {
+    actual.primary = await (await fetch("/cache", { cache: "reload" })).text();
+    actual.secondary = await (await fetch(new URL("/cache", secondary), { cache: "reload" })).text();
+  } catch (error) {
+    actual.error = String(error);
+  }
+  const pass = actual.primary === "cache-one" && actual.secondary === "cache-two";
+  window.axolotlPublish("security-cache", { pass, actual });
+})();
+</script></body></html>

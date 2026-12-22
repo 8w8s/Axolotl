@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Error fixture</title></head>
+<body><script src="./fixture.js"></script><script>
+(() => {
+  const errors = [];
+  window.addEventListener("error", (event) => errors.push(event.message));
+  window.addEventListener("unhandledrejection", (event) => errors.push(String(event.reason)));
+  setTimeout(() => { throw new Error("fixture-error"); }, 0);
+  setTimeout(() => { Promise.reject(new Error("fixture-rejection")); }, 0);
+  setTimeout(() => {
+    const pass = errors.some((error) => error.includes("fixture-error")) && errors.some((error) => error.includes("fixture-rejection"));
+    window.axolotlPublish("reliability-errors", { pass, actual: { errors } });
+  }, 40);
+})();
+</script></body></html>

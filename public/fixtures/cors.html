@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>CORS fixture</title></head>
+<body><script src="./fixture.js"></script><script>
+(async () => {
+  const secondary = new URLSearchParams(location.search).get("secondary");
+  if (!secondary) {
+    window.axolotlPublish("security-cors", { status: "unknown", reason: "No second controlled origin is available", actual: {} });
+    return;
+  }
+  const actual = { credentialed: "unknown", plain: "unknown" };
+  try {
+    actual.credentialed = await (await fetch(new URL("/cors", secondary), { credentials: "include" })).text();
+    actual.plain = await (await fetch(new URL("/cors", secondary), { credentials: "omit" })).text();
+  } catch (error) {
+    actual.error = String(error);
+  }
+  const pass = actual.credentialed === "cors-ok" && actual.plain === "cors-ok";
+  window.axolotlPublish("security-cors", { pass, actual });
+})();
+</script></body></html>

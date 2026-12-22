@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>SPA performance fixture</title></head>
+<body><script src="./fixture.js"></script><script>
+try {
+  const start = performance.now();
+  history.pushState({ route: "performance" }, "", "./spa.html?route=performance");
+  document.querySelector("body").dataset.route = "performance";
+  const routeMs = performance.now() - start;
+  const actual = { routeMs, route: location.search, state: history.state };
+  window.axolotlPublish("performance-spa", { pass: Number.isFinite(routeMs) && routeMs >= 0 && actual.state.route === "performance", actual });
+} catch (error) {
+  window.axolotlPublish("performance-spa", { pass: false, actual: { error: String(error) } });
+}
+</script></body></html>

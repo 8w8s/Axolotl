@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Upload and download fixture</title></head>
+<body><script src="./fixture.js"></script><script>
+(async () => {
+  const actual = { upload: "unknown", download: "unknown" };
+  try {
+    const response = await fetch("/upload", { method: "POST", body: "axolotl-upload" });
+    actual.upload = await response.text();
+  } catch (error) { actual.upload = String(error); }
+  try {
+    const response = await fetch("/download");
+    actual.download = await response.text();
+  } catch (error) { actual.download = String(error); }
+  window.axolotlPublish("fidelity-download-upload", { pass: actual.upload === "14" && actual.download === "axolotl-download", actual });
+})();
+</script></body></html>

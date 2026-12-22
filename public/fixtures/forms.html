@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Forms and storage fixture</title></head>
+<body>
+<form id="fixture-form"><input name="message" value="hello world"></form>
+<script src="./fixture.js"></script><script>
+try {
+  document.cookie = "axolotl_fixture=cookie-ok; SameSite=Lax; path=/";
+  localStorage.setItem("axolotl-fixture", "storage-ok");
+  sessionStorage.setItem("axolotl-fixture", "session-ok");
+  const form = new URLSearchParams(new FormData(document.querySelector("#fixture-form"))).toString();
+  const actual = { form, cookie: document.cookie, local: localStorage.getItem("axolotl-fixture"), session: sessionStorage.getItem("axolotl-fixture") };
+  const pass = form === "message=hello+world" && actual.cookie.includes("axolotl_fixture=cookie-ok") && actual.local === "storage-ok" && actual.session === "session-ok";
+  window.axolotlPublish("fidelity-forms-storage", { pass, actual });
+} catch (error) {
+  window.axolotlPublish("fidelity-forms-storage", { pass: false, actual: { error: String(error) } });
+}
+</script></body></html>

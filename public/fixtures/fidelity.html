@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Axolotl fidelity fixture</title>
+  <link rel="stylesheet" href="./fixture.css">
+</head>
+<body>
+  <p id="fixture-text">fixture-text</p>
+  <p id="css-value">css-value</p>
+  <p id="js-value">not-run</p>
+  <a id="relative-link" href="./data.json?value=relative%20value">relative fixture</a>
+  <script src="./fixture.js"></script>
+  <script>
+    document.querySelector("#js-value").textContent = "js-ok";
+    const relative = new URL(document.querySelector("#relative-link").getAttribute("href"), location.href).href;
+    const encoded = new URL("./data.json?value=a%20b", location.href).href;
+    const actual = {
+      text: document.querySelector("#fixture-text").textContent,
+      css: getComputedStyle(document.querySelector("#css-value")).color,
+      js: document.querySelector("#js-value").textContent,
+      relative,
+      encoded
+    };
+    const pass = actual.text === "fixture-text" && actual.css === "rgb(12, 34, 56)" && actual.js === "js-ok" && relative.includes("/fixtures/data.json?value=relative%20value") && encoded.includes("value=a%20b");
+    window.axolotlPublish("fidelity-dom", { pass, actual });
+  </script>
+</body>
+</html>

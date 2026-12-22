@@ -1,0 +1,7 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Redirect destination</title></head>
+<body><script src="./fixture.js"></script><script>
+const from = new URLSearchParams(location.search).get("from");
+const pass = from === "meta" || from === "js";
+window.axolotlPublish("redirect-meta-js", { pass, actual: { from, href: location.href } });
+</script></body></html>
