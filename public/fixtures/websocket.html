@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>WebSocket fixture</title></head>
+<body><script src="./fixture.js"></script><script>
+(() => {
+  const params = new URLSearchParams(location.search);
+  const scheme = location.protocol === "https:" ? "wss:" : "ws:";
+  const url = params.get("ws") || `${scheme}//${location.host}/websocket`;
+  let settled = false;
+  const publish = (value) => {
+    if (settled) return;
+    settled = true;
+    window.axolotlPublish("fidelity-websocket", value);
+  };
+  const timer = setTimeout(() => publish({ status: "unknown", reason: "WebSocket observation timed out", actual: { url } }), 3000);
+  try {
+    const socket = new WebSocket(url);
+    socket.addEventListener("open", () => socket.send("axolotl-websocket"));
+    socket.addEventListener("message", (event) => {
+      clearTimeout(timer);
+      const pass = event.data === "axolotl-websocket";
+      publish({ pass, actual: { echo: event.data, url } });
+      socket.close();
+    });
+    socket.addEventListener("error", () => {
+      clearTimeout(timer);
+      publish({ pass: false, actual: { error: "WebSocket error", url } });
+    });
+  } catch (error) {
+    clearTimeout(timer);
+    publish({ pass: false, actual: { error: String(error), url } });
+  }
+})();
+</script></body></html>

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Fetch and XHR fixture</title></head>
+<body><script src="./fixture.js"></script><script>
+(async () => {
+  const actual = { fetch: "unknown", xhr: "unknown" };
+  try {
+    const response = await fetch("./data.json", { cache: "no-store" });
+    actual.fetch = (await response.json()).value;
+  } catch (error) {
+    actual.fetch = String(error);
+  }
+  try {
+    actual.xhr = await new Promise((resolve, reject) => {
+      const request = new XMLHttpRequest();
+      request.open("GET", "./data.json");
+      request.onload = () => {
+        try { resolve(JSON.parse(request.responseText).value); } catch (error) { reject(error); }
+      };
+      request.onerror = () => reject(new Error("XHR failed"));
+      request.send();
+    });
+  } catch (error) {
+    actual.xhr = String(error);
+  }
+  window.axolotlPublish("fidelity-fetch-xhr", { pass: actual.fetch === "fetch-ok" && actual.xhr === "fetch-ok", actual });
+})();
+</script></body></html>

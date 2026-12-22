@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Slow fixture</title></head>
+<body><script src="./fixture.js"></script><script>
+const requested = Number(new URLSearchParams(location.search).get("delay") || 500);
+const delay = Number.isFinite(requested) ? Math.max(0, Math.min(requested, 120000)) : 500;
+setTimeout(() => {
+  window.axolotlPublish("reliability-timeout", { pass: false, actual: { classification: "completed", delay } });
+}, delay);
+</script></body></html>

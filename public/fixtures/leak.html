@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Controlled leak fixture</title></head>
+<body><script src="./fixture.js"></script><script>
+(async () => {
+  const catcher = new URLSearchParams(location.search).get("catcher");
+  if (!catcher) {
+    window.axolotlPublish("security-leak", { status: "unknown", reason: "No controlled leak catcher was supplied", actual: { attempted: false } });
+    return;
+  }
+  let attempted = false;
+  try {
+    attempted = true;
+    await fetch(new URL("/leak?source=fixture", catcher), { mode: "no-cors", cache: "no-store" });
+  } catch (error) {
+    window.__leakError = String(error);
+  }
+  window.axolotlPublish("security-leak", { pass: attempted, actual: { attempted, catcher, error: window.__leakError || null } });
+})();
+</script></body></html>

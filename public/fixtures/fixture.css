@@ -1,0 +1,23 @@
+:root {
+  font-family: "IBM Plex Mono", "Cascadia Code", monospace;
+  color: #18232d;
+  background: #f4f1e8;
+}
+
+body {
+  margin: 2rem;
+  line-height: 1.5;
+}
+
+#css-value {
+  color: rgb(12, 34, 56);
+  border: 2px solid #b55232;
+  padding: 0.75rem;
+}
+
+iframe {
+  width: 320px;
+  height: 120px;
+  margin: 0.5rem;
+  border: 1px solid #596872;
+}

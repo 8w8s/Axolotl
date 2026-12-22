@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Streams and range fixture</title></head>
+<body><script src="./fixture.js"></script><script>
+(async () => {
+  const actual = { stream: "unknown", range: "unknown", status: 0, contentRange: "unknown" };
+  try {
+    const response = await fetch("/stream");
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let body = "";
+    while (true) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      body += decoder.decode(chunk.value, { stream: true });
+    }
+    actual.stream = body + decoder.decode();
+  } catch (error) { actual.stream = String(error); }
+  try {
+    const response = await fetch("/range", { headers: { Range: "bytes=0-3" } });
+    actual.status = response.status;
+    actual.contentRange = response.headers.get("Content-Range") || "unknown";
+    actual.range = await response.text();
+  } catch (error) { actual.range = String(error); }
+  const pass = actual.stream === "axolotl-stream" && actual.range === "axol" && actual.status === 206 && actual.contentRange === "bytes 0-3/13";
+  window.axolotlPublish("fidelity-streams-range", { pass, actual });
+})();
+</script></body></html>

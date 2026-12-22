@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Performance fixture</title><link rel="stylesheet" href="./fixture.css"></head>
+<body><p>performance-fixture</p><script src="./fixture.js"></script><script>
+(() => {
+  let fcp = "unknown";
+  let lcp = "unknown";
+  try {
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) {
+        if (entry.name === "first-contentful-paint") fcp = entry.startTime;
+        if (entry.entryType === "largest-contentful-paint") lcp = entry.startTime;
+      }
+    }).observe({ type: "paint", buffered: true });
+    new PerformanceObserver((list) => {
+      const entries = list.getEntries();
+      if (entries.length > 0) lcp = entries[entries.length - 1].startTime;
+    }).observe({ type: "largest-contentful-paint", buffered: true });
+  } catch (error) {
+    fcp = "unknown";
+    lcp = "unknown";
+  }
+  window.addEventListener("load", () => {
+    setTimeout(() => {
+      const navigation = performance.getEntriesByType("navigation")[0];
+      const loadMs = navigation ? navigation.loadEventEnd - navigation.startTime : performance.now();
+      const visit = navigation && navigation.type === "reload" ? "second" : navigation ? "first" : "unknown";
+      const loadActual = { loadMs, fcpMs: fcp, lcpMs: lcp, visit };
+      window.axolotlPublish("performance-load", { pass: Number.isFinite(loadMs) && loadMs >= 0, actual: loadActual });
+      const resources = performance.getEntriesByType("resource");
+      const transferredBytes = resources.some((entry) => entry.transferSize > 0)
+        ? resources.reduce((total, entry) => total + entry.transferSize, 0)
+        : "unknown";
+      const decodedBytes = resources.some((entry) => entry.decodedBodySize > 0)
+        ? resources.reduce((total, entry) => total + entry.decodedBodySize, 0)
+        : "unknown";
+      const resourceActual = { transferredBytes, decodedBytes, resourceCount: resources.length, cpu: "unknown", memory: "unknown" };
+      const status = resources.length === 0 ? "fail" : transferredBytes === "unknown" || decodedBytes === "unknown" ? "partial" : "pass";
+      window.axolotlPublish("performance-resources", { status, actual: resourceActual });
+    }, 60);
+  });
+})();
+</script></body></html>

@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Frame fixture</title><link rel="stylesheet" href="./fixture.css"></head>
+<body>
+<iframe id="same" src="./frame-child.html" title="Same origin child"></iframe>
+<iframe id="cross" title="Cross origin child"></iframe>
+<iframe id="srcdoc" title="srcdoc child"></iframe>
+<iframe id="sandbox" sandbox="allow-scripts" title="Sandboxed child"></iframe>
+<script src="./fixture.js"></script><script>
+const params = new URLSearchParams(location.search);
+const secondary = params.get("secondary");
+const cross = document.querySelector("#cross");
+if (secondary) cross.src = new URL("/fixtures/frame-child.html", secondary).href;
+else cross.srcdoc = "<p>Cross-origin fixture unavailable</p>";
+document.querySelector("#srcdoc").srcdoc = `<script>parent.postMessage({source:"axolotl-child-message",id:"iframe-srcdoc",value:"srcdoc-ok"},"*")<\/script>`;
+document.querySelector("#sandbox").srcdoc = `<script>let isolated=false;try{parent.document}catch(error){isolated=true}parent.postMessage({source:"axolotl-child-message",id:"iframe-sandbox",value:{isolated,origin:location.origin}},"*")<\/script>`;
+document.querySelector("#same").addEventListener("load", () => {
+  let sameOrigin = false;
+  try { sameOrigin = document.querySelector("#same").contentDocument.querySelector("[data-fixture]").dataset.fixture === "child"; } catch (error) { sameOrigin = false; }
+  window.__sameOriginResult = sameOrigin;
+  publishOriginResult();
+});
+window.__crossOriginLoaded = false;
+if (secondary) cross.addEventListener("load", () => {
+  window.__crossOriginLoaded = true;
+  publishOriginResult();
+});
+function publishOriginResult() {
+  if (window.__sameOriginResult === undefined || (secondary && !window.__crossOriginLoaded)) return;
+  let crossBlocked = false;
+  if (secondary) {
+    try { crossBlocked = cross.contentDocument === null; } catch (error) { crossBlocked = true; }
+    const actual = { sameOrigin: window.__sameOriginResult, crossBlocked, crossUrl: cross.src };
+    const pass = actual.sameOrigin && actual.crossBlocked;
+    window.axolotlPublish("iframe-origin", { pass, actual });
+    window.axolotlPublish("security-origin", { pass: actual.crossBlocked, actual });
+  } else {
+    const reason = "No second controlled origin is available in this browsing context";
+    window.axolotlPublish("iframe-origin", { status: "unknown", reason, actual: { sameOrigin: window.__sameOriginResult } });
+    window.axolotlPublish("security-origin", { status: "unknown", reason, actual: { sameOrigin: window.__sameOriginResult } });
+  }
+}
+window.addEventListener("message", (event) => {
+  const data = event.data;
+  if (!data || data.source !== "axolotl-child-message") return;
+  if (data.id === "iframe-srcdoc") {
+    window.axolotlPublish(data.id, { pass: data.value === "srcdoc-ok", actual: { value: data.value, messageOrigin: event.origin } });
+  } else if (data.id === "iframe-sandbox") {
+    window.axolotlPublish(data.id, { pass: data.value.isolated === true, actual: { ...data.value, messageOrigin: event.origin } });
+  } else if (data.id === "iframe-postmessage") {
+    const pass = event.origin === location.origin && data.value.child === "child-ok";
+    window.axolotlPublish(data.id, { pass, actual: { ...data.value, messageOrigin: event.origin, expectedOrigin: location.origin } });
+  } else if (data.id === "iframe-storage") {
+    const pass = data.value.local === "frame-storage-ok" && data.value.cookie.includes("frame_cookie=cookie-ok");
+    window.axolotlPublish(data.id, { pass, actual: { ...data.value, messageOrigin: event.origin } });
+  }
+});
+try {
+  const popup = window.open("./opener.html", "axolotl-fixture-opener");
+  if (!popup) {
+    window.axolotlPublish("iframe-top-opener", { status: "unknown", reason: "The browser blocked the fixture popup", actual: { popup: false } });
+  } else {
+    const pass = popup.opener === window;
+    window.axolotlPublish("iframe-top-opener", { pass, actual: { popup: true, openerPreserved: pass } });
+    popup.close();
+  }
+} catch (error) {
+  window.axolotlPublish("iframe-top-opener", { status: "unknown", reason: String(error), actual: {} });
+}
+</script></body></html>
