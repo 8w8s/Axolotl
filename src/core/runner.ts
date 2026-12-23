@@ -168,11 +168,21 @@ async function mapWithConcurrency<T, R>(
   return output;
 }
 
-async function collectMetadata(runtime: Runtime): Promise<BenchmarkResult["metadata"]> {
+async function collectMetadata(runtime: Runtime, signal?: AbortSignal): Promise<BenchmarkResult["metadata"]> {
+  if (signal?.aborted) throw new RunnerCancelledError();
+  let cancelListener: (() => void) | undefined;
+  const cancellation = new Promise<never>((_, reject) => {
+    if (!signal) return;
+    cancelListener = () => reject(new RunnerCancelledError());
+    signal.addEventListener("abort", cancelListener, { once: true });
+  });
   try {
-    return await runtime.metadata();
+    return await Promise.race([runtime.metadata(), cancellation]);
   } catch (error) {
+    if (error instanceof RunnerCancelledError || signal?.aborted) throw new RunnerCancelledError();
     throw new HarnessError("Could not collect runtime metadata", { cause: error });
+  } finally {
+    if (signal && cancelListener) signal.removeEventListener("abort", cancelListener);
   }
 }
 
@@ -190,7 +200,7 @@ export async function runBenchmark(
     definitionsForTarget(config, target, runtime.mode).map((definition) => definition.id)
   ))];
   hooks.onEvent?.({ type: "planned", targets, checkIds: plannedIds });
-  const metadata = await collectMetadata(runtime);
+  const metadata = await collectMetadata(runtime, hooks.signal);
   if (hooks.repositoryCommit !== undefined) metadata.repositoryCommit = hooks.repositoryCommit;
   const checks: CheckResult[] = [];
   const runOrder: BenchmarkResult["runOrder"] = [];

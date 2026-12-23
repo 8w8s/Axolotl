@@ -1,3 +1,5 @@
+import type { EngineIdentification } from "./identification/types.js";
+
 export const SUITES = [
   "fidelity",
   "redirects",
@@ -209,6 +211,7 @@ export interface RunMetadata {
   contextIsolationReason: string;
   proxyHooksMayAffectHarness: boolean;
   repositoryCommit: string;
+  identifications: Record<string, EngineIdentification>;
 }
 
 export interface CategoryScore {

@@ -36,7 +36,8 @@ export function testMetadata(mode: "cli" | "hosted" = "cli"): RunMetadata {
     contextIsolation: mode === "cli" ? "browser-context" : "iframe",
     contextIsolationReason: "test",
     proxyHooksMayAffectHarness: mode === "hosted",
-    repositoryCommit: "test"
+    repositoryCommit: "test",
+    identifications: {}
   };
 }
 

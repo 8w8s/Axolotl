@@ -265,6 +265,47 @@ function renderResults(): void {
   summary.appendChild(node("p", "", scoringCopy));
   container.appendChild(summary);
 
+  const identifications = Object.entries(result.metadata.identifications ?? {});
+  if (identifications.length > 0) {
+    const identificationSection = node("section", "result-summary identification-results");
+    identificationSection.appendChild(node("h3", "", "Engine identification"));
+    identificationSection.appendChild(node(
+      "p",
+      "",
+      "Inferred from observable tab, URL, HTTP, and fixture behavior. Optional labels are not used. Unknown means the evidence was weak or ambiguous."
+    ));
+    for (const [targetId, identification] of identifications) {
+      const targetLabel = result.targets.find((target) => target.id === targetId)?.label ?? targetId;
+      const section = node("section", "identification-result");
+      const heading = node("div", "category-heading");
+      heading.append(node("h4", "", targetLabel), statusBadge(identification.engine));
+      section.appendChild(heading);
+      section.appendChild(node(
+        "p",
+        "",
+        `Confidence: ${Math.round(identification.confidence * 100)}/100. ${identification.reason}`
+      ));
+      if (identification.candidates.length > 0) {
+        const details = node("details", "capability-details");
+        details.appendChild(node("summary", "", "Supporting signals"));
+        const list = node("ul", "capability-list");
+        for (const candidate of identification.candidates) {
+          const item = node("li");
+          item.appendChild(node("strong", "", `${candidate.engine}: ${candidate.score}/100`));
+          const signals = candidate.signals
+            .map((signal) => `${signal.channel}: ${signal.name}`)
+            .join("; ");
+          item.appendChild(node("p", "", signals || "No supporting signals"));
+          list.appendChild(item);
+        }
+        details.appendChild(list);
+        section.appendChild(details);
+      }
+      identificationSection.appendChild(section);
+    }
+    container.appendChild(identificationSection);
+  }
+
   const categories = node("div", "category-results");
   for (const category of result.categories) {
     if (category.total === 0) continue;

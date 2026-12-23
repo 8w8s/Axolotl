@@ -3,6 +3,17 @@ import { hostname, platform } from "node:os";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import type { Browser, BrowserContext, Page } from "playwright";
+import { resolveTargets } from "../core/config.js";
+import {
+  IDENTIFICATION_BODY_LIMIT,
+  collectBrowserEvidence,
+  identifyEngine,
+  unknownIdentification
+} from "../core/identification/index.js";
+import type {
+  EngineIdentification,
+  IdentificationEvidence
+} from "../core/identification/index.js";
 import { fixtureObservation, unknownObservation } from "../core/observation.js";
 import type {
   AxolotlConfig,
@@ -14,6 +25,7 @@ import type {
   RuntimeContext
 } from "../core/types.js";
 import type { FixtureServers } from "./fixtures.js";
+import { collectHttpIdentification, mergeIdentificationEvidence } from "./identification.js";
 import { followRedirects, rawRequest } from "./http.js";
 import type { RawRequestOptions, RawResponse } from "./http.js";
 
@@ -88,6 +100,11 @@ export class CliRuntime implements Runtime {
     if (this.browser) {
       try { version = this.browser.version(); } catch { version = "unknown"; }
     }
+    const identifications: RunMetadata["identifications"] = {};
+    for (const target of resolveTargets(this.config, "cli")) {
+      if (target.kind === "native") continue;
+      identifications[target.id] = await this.identify(target);
+    }
     return {
       browser: this.browser ? "chromium" : "unknown",
       browserVersion: version,
@@ -108,7 +125,8 @@ export class CliRuntime implements Runtime {
       contextIsolation: "browser-context",
       contextIsolationReason: "Each browser fixture uses a fresh incognito context unless a check explicitly tests reuse",
       proxyHooksMayAffectHarness: this.config.targets.some((target) => Boolean(target.proxyUrl || target.adapter)),
-      repositoryCommit: process.env.AXOLOTL_REPOSITORY_COMMIT ?? "unknown"
+      repositoryCommit: process.env.AXOLOTL_REPOSITORY_COMMIT ?? "unknown",
+      identifications
     };
   }
 
@@ -132,6 +150,59 @@ export class CliRuntime implements Runtime {
 
   async close(): Promise<void> {
     await this.browser?.close();
+  }
+
+  private async identify(target: RuntimeContext["target"]): Promise<EngineIdentification> {
+    const external = target.scope === "external";
+    const base = external ? target.url : this.fixtures.primary;
+    if (!base) return unknownIdentification("No target URL is available for engine identification");
+    const requests: Array<[string, string]> = external
+      ? [["rawHtml", base]]
+      : [
+          ["rawHtml", new URL("/fixtures/identification.html", base).href],
+          ["rawJavascript", new URL("/fixtures/identification.js", base).href],
+          ["rawStylesheet", new URL("/fixtures/identification.css", base).href]
+        ];
+    const sources: IdentificationEvidence[] = [];
+    const proxyUrl = target.proxyUrl;
+    if (proxyUrl) {
+      for (const [bodyKey, url] of requests) {
+        try {
+          sources.push(await collectHttpIdentification(url, bodyKey, {
+            proxyUrl,
+            timeoutMs: this.config.timeoutMs,
+            maxRedirects: this.config.maxRedirects
+          }));
+        } catch {
+          sources.push({ collectionErrors: ["HTTP identification evidence was unavailable"] });
+        }
+      }
+    } else {
+      sources.push({ collectionErrors: ["Raw HTTP identification requires a configured forward proxy"] });
+    }
+    if (this.browser) {
+      let browserContext: BrowserContext | undefined;
+      try {
+        browserContext = await this.contextFor(target);
+        const page = await browserContext.newPage();
+        await page.goto(requests[0]?.[1] ?? base, {
+          waitUntil: "load",
+          timeout: this.config.timeoutMs
+        });
+        sources.push(await page.evaluate(collectBrowserEvidence, {
+          fixtureBase: external ? null : new URL("/", base).href,
+          timeoutMs: this.config.timeoutMs,
+          bodyLimit: IDENTIFICATION_BODY_LIMIT
+        }));
+      } catch {
+        sources.push({ collectionErrors: ["Browser identification evidence was unavailable"] });
+      } finally {
+        await browserContext?.close().catch(() => undefined);
+      }
+    } else {
+      sources.push({ collectionErrors: ["Browser identification evidence was unavailable"] });
+    }
+    return identifyEngine(mergeIdentificationEvidence(sources));
   }
 
   private async contextFor(target: RuntimeContext["target"]): Promise<BrowserContext> {

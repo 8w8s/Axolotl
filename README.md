@@ -31,17 +31,23 @@ Open the loopback URL printed in the terminal. The UI asks for consent before it
 
 `npx axolotl init` writes `axolotl.config.json`. See `axolotl.config.example.json` for the safe defaults.
 
-External targets need both `externalTargets: true` and `externalConsent: true`. The `--allow-external` flag supplies both for one explicit run. Axolotl prints the target and network plan first. It does not log in, solve challenges, or bypass protections.
+External targets need both `externalTargets: true` and `externalConsent: true`. The `--allow-external` flag supplies both for one explicit run. Axolotl prints the target and network plan first.
 
-Security tests target controlled fixtures. Third-party testing needs explicit authorization. CAPTCHA solving, anti-bot bypass, stealth scoring, and covert fingerprinting are out of scope.
+Security tests target controlled fixtures. Engine identification uses observable behavior, not engine folders or local storage.
 
 ## Scores and limits
 
 The CLI and browser app share the registry, runner, result schema, and scoring code. Category scores use arithmetic means: `pass` counts as 1, `partial` as 0.5, and `fail`, `boot-fail`, and `dnf` as 0. Scores are published from 0 to 100. Challenges, `unknown`, and `not-applicable` results stay in the raw reports but do not affect the mean. Security is a separate gate.
 
-The optional composite is off by default. A static browser run cannot observe raw response headers, complete redirect chains, network leak catching, process CPU or memory, or a direct baseline. Those limits are reported instead of simulated. The CLI currently supports Chromium only.
+The optional composite is off by default. Headers exposed to fetch and final response URLs can support identification. The CLI currently supports Chromium only.
 
-See [SECURITY.md](SECURITY.md) for the trust boundaries, privacy behavior, and authorized testing scope.
+See [SECURITY.md](SECURITY.md) for the trust boundaries, privacy behavior, and testing scope.
+
+## Engine identification
+
+Axolotl infers ScramJet, Zeolite, UltraViolet, Dynamo, current STomp, TestCafe Hammerhead, and Girici from tab behavior, URLs, HTTP evidence, and controlled fixture responses. CLI raw HTTP collection uses only the configured forward proxy. Hosted collection uses what the current page can observe.
+
+Identification never uses local storage, engine folders, or the optional declared label as evidence. Reports include candidates, supporting signals, and confidence. Each collected response body is capped at 262144 bytes. Weak or ambiguous evidence stays `unknown`, and a proxy can rewrite hosted evidence. Detectors target current behavior, not pinned releases, so validate them against the latest engines before relying on a match.
 
 ## Development
 
@@ -54,7 +60,7 @@ npm run build
 
 ## Roadmap
 
-Next work is additional browser and engine adapters, plus pinned axe and Lighthouse automation. TLS, WebRTC, DNS, and IP leak checks need controlled fixtures and explicit consent before they can be added.
+Next work is additional browser and engine adapters, plus pinned axe and Lighthouse automation. TLS collection and raw HTTPS forward-proxy requests remain unimplemented.
 
 ## Credits and license
 

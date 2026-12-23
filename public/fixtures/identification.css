@@ -1,0 +1,7 @@
+:root {
+  --axolotl-identification: "axolotl-css-9b2d67";
+}
+
+#identification-link {
+  background-image: url("./sw-probe.txt?token=axolotl-css-9b2d67");
+}

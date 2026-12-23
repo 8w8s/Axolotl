@@ -14,6 +14,7 @@ export interface RawRequestOptions {
   method?: string;
   headers?: Record<string, string>;
   body?: string;
+  maxBodyBytes?: number;
   timeoutMs?: number;
   proxyUrl?: string;
 }
@@ -60,6 +61,9 @@ export function rawRequest(url: string, options: RawRequestOptions = {}): Promis
       const password = decodeURIComponent(proxy.password);
       headers["Proxy-Authorization"] = `Basic ${Buffer.from(`${username}:${password}`).toString("base64")}`;
     }
+    const bodyLimit = options.maxBodyBytes === undefined || !Number.isFinite(options.maxBodyBytes)
+      ? undefined
+      : Math.max(0, Math.floor(options.maxBodyBytes));
     const request = transport(requestTarget, {
       method: options.method ?? "GET",
       headers,
@@ -67,7 +71,18 @@ export function rawRequest(url: string, options: RawRequestOptions = {}): Promis
       agent: false
     }, (response) => {
       const chunks: Buffer[] = [];
-      response.on("data", (chunk: Buffer) => chunks.push(Buffer.from(chunk)));
+      let bodySize = 0;
+      response.on("data", (chunk: Buffer) => {
+        if (bodyLimit === undefined) {
+          chunks.push(Buffer.from(chunk));
+          return;
+        }
+        const remaining = bodyLimit - bodySize;
+        if (remaining <= 0) return;
+        const retained = chunk.subarray(0, remaining);
+        chunks.push(Buffer.from(retained));
+        bodySize += retained.length;
+      });
       response.on("end", () => {
         resolve({
           url: target.href,

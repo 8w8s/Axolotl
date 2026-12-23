@@ -44,6 +44,7 @@ describe("CLI browser run", () => {
   it("uses isolated worlds and fresh browser contexts", () => {
     expect(result.metadata.isolatedWorld).toBe(true);
     expect(result.metadata.contextIsolation).toBe("browser-context");
+    expect(result.metadata.identifications).toEqual({});
     expect(result.checks.find((check) => check.id === "fidelity-dom")?.raw).toMatchObject({ isolatedWorld: true });
   });
 

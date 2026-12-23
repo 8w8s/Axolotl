@@ -63,6 +63,7 @@ function csvCell(value: unknown): string {
 }
 
 function resultRow(result: BenchmarkResult, check: CheckResult): Record<string, unknown> {
+  const identification = result.metadata.identifications?.[check.targetId];
   return {
     run_id: result.runId,
     config_hash: result.configHash,
@@ -70,6 +71,10 @@ function resultRow(result: BenchmarkResult, check: CheckResult): Record<string, 
     suite: check.suite,
     target_id: check.targetId,
     target: check.targetLabel,
+    identified_engine: identification?.engine ?? null,
+    identification_confidence: identification?.confidence ?? null,
+    identification_reason: identification?.reason ?? null,
+    identification_candidates: identification?.candidates ?? [],
     iteration: check.iteration,
     status: check.status,
     duration_ms: check.durationMs,
@@ -83,7 +88,8 @@ function resultRow(result: BenchmarkResult, check: CheckResult): Record<string, 
 
 export function resultsCsv(result: BenchmarkResult): string {
   const columns = [
-    "run_id", "config_hash", "check_id", "suite", "target_id", "target", "iteration",
+    "run_id", "config_hash", "check_id", "suite", "target_id", "target", "identified_engine",
+    "identification_confidence", "identification_reason", "identification_candidates", "iteration",
     "status", "duration_ms", "expectation", "actual", "reason", "unknown_reasons", "metrics"
   ];
   const rows = result.checks.map((check) => resultRow(result, check));
@@ -163,6 +169,27 @@ export function resultsMarkdown(result: BenchmarkResult): string {
     lines.push(`- Iteration ${order.iteration}, run seed ${order.seed}: targets ${order.targetIds.join(", ")}`);
     for (const target of order.targetRuns) {
       lines.push(`  Target ${target.targetId}, rotation seed ${target.seed}: ${target.checkIds.join(", ")}`);
+    }
+  }
+  const identifications = Object.entries(result.metadata.identifications ?? {});
+  if (identifications.length > 0) {
+    lines.push(
+      "",
+      "## Engine identification",
+      "",
+      "| Target | Inferred engine | Confidence | Candidates | Supporting signals | Reason |",
+      "| --- | --- | --- | --- | --- | --- |"
+    );
+    for (const [targetId, identification] of identifications) {
+      const targetLabel = result.targets.find((target) => target.id === targetId)?.label ?? targetId;
+      const top = identification.candidates[0];
+      const candidates = identification.candidates
+        .map((candidate) => `${candidate.engine} (${candidate.score})`)
+        .join(", ");
+      const signals = top?.signals
+        .map((signal) => `${signal.channel}: ${signal.name}`)
+        .join("; ") ?? "";
+      lines.push(`| ${markdownValue(targetLabel)} | ${identification.engine} | ${identification.confidence} | ${markdownValue(candidates)} | ${markdownValue(signals)} | ${markdownValue(identification.reason)} |`);
     }
   }
   lines.push("", "## Metadata", "", "```json", JSON.stringify(redactValue(result.metadata), null, 2), "```", "");
