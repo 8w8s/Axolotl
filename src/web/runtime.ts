@@ -1,3 +1,10 @@
+import {
+  IDENTIFICATION_BODY_LIMIT,
+  collectBrowserEvidence,
+  identifyEngine,
+  unknownIdentification
+} from "../core/identification/index.js";
+import type { EngineIdentification } from "../core/identification/index.js";
 import { fixtureObservation, unknownObservation } from "../core/observation.js";
 import type {
   AxolotlConfig,
@@ -67,6 +74,16 @@ export class HostedRuntime implements Runtime {
   }
 
   async metadata(): Promise<RunMetadata> {
+    let identification: EngineIdentification;
+    try {
+      identification = identifyEngine(await collectBrowserEvidence({
+        fixtureBase: this.baseUrl.href,
+        timeoutMs: this.config.timeoutMs,
+        bodyLimit: IDENTIFICATION_BODY_LIMIT
+      }));
+    } catch {
+      identification = unknownIdentification("Hosted engine identification was unavailable");
+    }
     return {
       browser: "current browsing context",
       browserVersion: "unknown",
@@ -83,7 +100,8 @@ export class HostedRuntime implements Runtime {
       contextIsolation: "iframe",
       contextIsolationReason: "Each check uses a new iframe. Browser contexts, storage, cookies, and cache are not fresh",
       proxyHooksMayAffectHarness: true,
-      repositoryCommit: this.repositoryCommit
+      repositoryCommit: this.repositoryCommit,
+      identifications: { current: identification }
     };
   }
 

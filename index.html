@@ -64,7 +64,7 @@
               <m3e-form-field>
                 <label slot="label" for="engine-label">Engine label (optional)</label>
                 <input id="engine-label" name="engineLabel" maxlength="80" autocomplete="off" />
-                <span slot="hint">User supplied only. Axolotl does not detect or fingerprint the engine.</span>
+                <span slot="hint">Optional declared label. Identification is inferred separately from observable behavior.</span>
               </m3e-form-field>
 
               <m3e-form-field>
@@ -117,7 +117,8 @@
             <h3 id="consent-title">What this run collects</h3>
             <ul>
               <li><strong>Signals:</strong> check status, fixture observations, timing and resource entries, current host, configuration hash, timestamps, rotation seeds, and run order. Browser and OS versions remain unknown when not exposed.</li>
-              <li><strong>Targets:</strong> only bundled files in this site's fixtures directory. No external targets, logins, proxy passwords, CAPTCHA solving, or protection bypass.</li>
+              <li><strong>Engine identification:</strong> current URL, runtime properties, DOM attributes, resource URLs, headers exposed to fetch, visible redirects, and controlled HTML, JavaScript, and CSS responses. Local storage and engine folders are not identification signals. Reports include candidates and confidence, or unknown.</li>
+              <li><strong>Targets:</strong> only bundled files in this site's fixtures directory. Engine identification does not read proxy passwords.</li>
               <li><strong>Local storage:</strong> controlled fixture keys, cookies, session storage, and optional service worker or Cache API behavior. A completed result is saved under <code>axolotl.results.v1</code> only after consent. Clear results removes only that saved result. Fixture storage can persist under browser policy.</li>
               <li><strong>Export:</strong> JSON, JSONL, CSV, and Markdown files are generated on demand in this browser. Nothing is uploaded. There is no analytics or telemetry.</li>
             </ul>
@@ -197,15 +198,15 @@
             </section>
             <section>
               <h3>Measurement boundaries</h3>
-              <p>Raw response headers, complete redirect chains, network leak catching, process CPU and memory, external targets, and direct-versus-proxy baselines are unavailable. They are marked <strong>unknown</strong> and excluded from scoring.</p>
+              <p>Headers exposed to fetch and final response URLs can support engine identification. Unavailable measurements are marked <strong>unknown</strong> and excluded from scoring.</p>
             </section>
             <section>
               <h3>Isolation</h3>
               <p>Each check uses a new clipped iframe with source, origin, and run-token validation. This is not an isolated JavaScript world or a fresh browser context. Proxy hooks may affect the harness.</p>
             </section>
             <section>
-              <h3>Authorized scope</h3>
-              <p>Security vectors target original controlled fixtures only. Hosted mode does not request external URLs, credentials, logins, CAPTCHA solving, anti-bot bypass, stealth scoring, or covert fingerprinting.</p>
+              <h3>Identification and scope</h3>
+              <p>Security vectors target original controlled fixtures only. Engine identification uses only behavior visible to this tab and controlled fixture requests.</p>
             </section>
           </div>
 

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { identifyEngine } from "../src/core/identification/index.js";
 import { createReports, redactValue, resultsCsv, resultsMarkdown } from "../src/core/reports.js";
 import { scoreRun } from "../src/core/scoring.js";
-import { testCheck, testConfig, testResult } from "./helpers.js";
+import { testCheck, testConfig, testMetadata, testResult } from "./helpers.js";
 
 describe("reports", () => {
   it("redacts nested credentials and complete cookie headers", () => {
@@ -80,5 +81,43 @@ describe("reports", () => {
       expect(content).toContain("[redacted]");
     }
     expect(redactValue("https://user@example.com")).toBe("https://[redacted]@example.com");
+  });
+
+  it("publishes inferred engines separately from declared labels and raw evidence", () => {
+    const identification = identifyEngine({
+      resourceUrls: [
+        "https://proxy.invalid/scramjet/scramjet.js",
+        "https://proxy.invalid/~/sj/scramjet.wasm.js",
+        "https://proxy.invalid/controller/controller.inject.js"
+      ],
+      bodies: { html: '<script src="/scramjet/scramjet.js"></script><script src="/~/sj/scramjet.wasm.js"></script><script src="/controller/controller.inject.js"></script>' }
+    });
+    const result = testResult({
+      metadata: {
+        ...testMetadata(),
+        engineLabel: "declared-name",
+        identifications: { native: identification }
+      },
+      checks: [testCheck()]
+    });
+    const reports = createReports(result);
+    const row = JSON.parse(reports["runs.jsonl"].trim()) as {
+      identified_engine: string;
+      identification_candidates: Array<{ signals: unknown[] }>;
+    };
+    expect(row.identified_engine).toBe("scramjet");
+    expect(row.identification_candidates[0]?.signals.length).toBeGreaterThan(0);
+    expect(reports["results.csv"]).toContain("identified_engine");
+    expect(reports["results.md"]).toContain("## Engine identification");
+    expect(reports["results.md"]).toContain("URL /scramjet/scramjet.js");
+    const json = JSON.parse(reports["results.json"]) as {
+      metadata: {
+        engineLabel: string;
+        identifications: Record<string, { engine: string }>;
+      };
+    };
+    expect(json.metadata.engineLabel).toBe("declared-name");
+    expect(json.metadata.identifications.native?.engine).toBe("scramjet");
+    expect(reports["results.json"]).not.toContain("<script src=");
   });
 });

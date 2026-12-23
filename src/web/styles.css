@@ -355,7 +355,8 @@ m3e-form-field [slot="hint"] {
 }
 
 .capability-heading h3,
-.category-heading h3 {
+.category-heading h3,
+.category-heading h4 {
   margin: 0;
 }
 
@@ -518,7 +519,8 @@ pre {
   background: var(--md-sys-color-surface-variant);
 }
 
-.category-result {
+.category-result,
+.identification-result {
   padding-block: 24px;
   border-bottom: 1px solid var(--md-sys-color-outline-variant);
 }

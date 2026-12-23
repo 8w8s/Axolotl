@@ -18,10 +18,13 @@ The CLI starts two loopback fixture origins and a loopback leak catcher. Playwri
 
 The hosted app loads bundled fixtures into clipped iframes. Fixture results return through `postMessage`. The app checks the message source window, origin, fixture marker, run token, and request ID. Results stay in browser local storage under `axolotl.results.v1` unless the user clears the saved result. Exporting creates a local download and does not clear browser storage. Fixture cookies, storage, service workers, and cache entries can persist under browser policy.
 
+Engine identification reads current-tab properties, DOM and resource URLs, fetch-visible headers and redirects, controlled response bodies, and CLI HTTP evidence through the configured forward proxy. It does not read local storage or engine folders for identification. Each collected response body is capped at 262144 bytes. A response without a readable body stream contributes an empty body. Only inferred candidates, signal names, confidence, and reasons enter reports. Raw identification evidence is not persisted.
+
 Trust changes at these boundaries:
 
 - Loopback fixture server to browser or raw HTTP client.
 - Browser to a user-configured proxy or external target.
+- Identification collector to the current tab and configured proxy.
 - Fixture iframe to hosted parent through `postMessage`.
 - Harness to report files, browser storage, and downloaded exports.
 - Local configuration and engine adapters to the user's operating system account.
@@ -41,15 +44,16 @@ Loopback listeners bind to `127.0.0.1`, not to all interfaces. External targets 
 
 ## Mitigations
 
-1. Keep fixtures original and controlled. Serve them from two explicit loopback origins and keep the leak catcher separate. Do not run attack vectors against third-party sites without explicit authorization.
+1. Keep fixtures original and controlled. Serve them from two explicit loopback origins and keep the leak catcher separate.
 2. Require two consent switches for external targets and print the planned targets and network activity before external requests. Hosted mode currently accepts bundled fixtures only.
 3. Validate configuration at the trust boundary. Restrict URLs to HTTP and HTTPS, bound iterations, timeouts, redirects, concurrency, viewport values, and composite weights, and reject unknown adapters.
-4. Bind local servers to loopback. Limit fixture request bodies to 1 MiB, bound redirect hops and check deadlines, support cancellation, and close browser contexts, adapters, and servers in `finally` paths.
+4. Bind local servers to loopback. Limit fixture request bodies to 1 MiB, bound redirect hops, identification collection, and check deadlines, support cancellation, and close browser contexts, adapters, and servers in `finally` paths.
 5. Validate hosted messages by source window, origin, run token, fixture marker, and request ID. Use a fresh iframe per check where possible and record that browser contexts, storage, cookies, and cache are not fresh.
 6. Redact cookies, authorization headers, proxy authorization, API keys, tokens, passwords, credentials, and URL userinfo in generated reports by default. Keep local configuration and results out of Git with `.gitignore`.
 7. Publish the configuration hash, run order and seed, versions, timestamps, raw failures, exclusions, and unknown reasons. Keep native baselines separate from proxy targets and withhold scores when evidence is invalid.
 8. Treat security and containment as a gate. Do not allow an optional composite to offset a failed or unknown security gate.
 9. Keep the repository private and Pages disabled until the release review, license approval, and all verification gates pass. Do not commit secrets, local results, logs, downloaded engines, or private test data.
+10. Keep raw identification evidence out of reports. Publish only inferred candidates, signal names, confidence, and reasons. Never use local storage or engine folders as identification signals.
 
 ## Residual risks and assumptions
 
@@ -59,12 +63,14 @@ The CLI trusts the local user, local configuration, Playwright, Chromium, and an
 
 Redaction is defensive, not a guarantee that every possible secret format is recognized. Users must not put secrets in fixture data, labels, URLs, or external response bodies. Browser storage and downloaded exports remain on the user's device and are protected only by that device and browser profile.
 
-Raw HTTPS requests through a forward proxy, process CPU and memory, complete hosted redirect chains, and direct-versus-proxy hosted baselines are unavailable. They remain `unknown` rather than fabricated measurements. TLS, WebRTC, DNS, and IP leak checks are not implemented.
+Engine identification is inference, not proof. A proxy can rewrite or suppress the signals the collector reads, and configurable helpers or shared dependencies can create ambiguous matches. Hosted evidence is exposed to the engine being measured. Results retain candidates and confidence, and weak or ambiguous evidence remains `unknown`.
 
-## Authorized testing scope
+Raw HTTPS requests through a forward proxy and TLS identification collection are not implemented. Fetch-visible headers and final URLs can support identification, but they are not a complete raw network trace.
 
-Authorized targets are the bundled loopback fixtures, the controlled leak catcher, and explicit user-configured targets after both consent switches are enabled. The optional real-site check loads a document and records limited document observations. Controlled fixture procedures selected for an external target return `unknown` without executing. The external check does not log in, solve CAPTCHAs, bypass anti-bot controls, perform stealth scoring, or fingerprint an engine covertly.
+## Testing scope
 
-WebRTC, DNS, and IP leak checks require separate explicit consent and controlled fixtures before implementation. Security testing against any third-party system requires separate explicit authorization. CAPTCHA solving, anti-bot bypass, covert engine fingerprinting, credential theft, and attacks on unrelated local services are out of scope.
+Targets are the bundled loopback fixtures, the controlled leak catcher, and explicit user-configured targets after both consent switches are enabled. The optional real-site check loads a document and records limited document observations. Controlled fixture procedures selected for an external target return `unknown` without executing.
 
-This model must be revisited when adapters, external-target support, hosted fixture delivery, or result storage changes.
+Engine fingerprinting is in scope for the observable identification behavior described above. It does not use local storage, inspect engine folders, or require a declared engine name.
+
+This model must be revisited when adapters, identification detectors, external-target support, hosted fixture delivery, or result storage changes.

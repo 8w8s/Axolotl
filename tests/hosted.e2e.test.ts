@@ -8,6 +8,7 @@ import { build } from "vite";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { serveWebDirectory } from "../src/cli/serve.js";
 import type { LocalWebServer } from "../src/cli/serve.js";
+import { collectBrowserEvidence } from "../src/core/identification/index.js";
 import type { BenchmarkResult } from "../src/core/types.js";
 
 const projectRoot = fileURLToPath(new URL("../", import.meta.url));
@@ -97,6 +98,8 @@ describe("hosted static app", () => {
     await startPreset("current");
     await page.waitForSelector('[data-view-panel="results"]:not([hidden])', { timeout: 120000 });
     expect(await page.locator(".category-result").count()).toBe(6);
+    expect(await page.locator("#results-content").textContent()).toContain("Engine identification");
+    expect(await page.locator(".identification-result h4").evaluate((element) => getComputedStyle(element).marginBlockStart)).toBe("0px");
     const result = await rawResult();
     expect(result.mode).toBe("hosted");
     expect(result.composite).toBeNull();
@@ -105,6 +108,7 @@ describe("hosted static app", () => {
     expect(result.metadata.isolatedWorld).toBe(false);
     expect(result.metadata.contextIsolation).toBe("iframe");
     expect(result.metadata.proxyHooksMayAffectHarness).toBe(true);
+    expect(result.metadata.identifications.current?.engine).toBe("unknown");
     expect(result.checks).toHaveLength(39);
     expect(result.checks.find((check) => check.id === "fidelity-dom")?.status).toBe("pass");
     expect(result.checks.find((check) => check.id === "redirect-meta-js")?.status).toBe("pass");
@@ -151,6 +155,69 @@ describe("hosted static app", () => {
     expect(await page.locator("#results-content").textContent()).toContain("No completed run");
     expect(unexpectedErrors()).toEqual([]);
   }, 180000);
+
+  it("resolves identification fixtures from the hosted subpath", async () => {
+    const paths: string[] = [];
+    page.on("request", (request) => {
+      const url = new URL(request.url());
+      if (url.pathname.includes("/fixtures/identification.")) paths.push(url.pathname);
+    });
+    await startPreset("quick");
+    await page.waitForSelector('[data-view-panel="results"]:not([hidden])', { timeout: 120000 });
+    expect(paths.sort()).toEqual([
+      "/Axolotl/fixtures/identification.css",
+      "/Axolotl/fixtures/identification.html",
+      "/Axolotl/fixtures/identification.js"
+    ]);
+  });
+
+  it("reports identification fixture HTTP errors as unavailable evidence", async () => {
+    await page.route("**/Axolotl/fixtures/identification.js", (route) => route.fulfill({
+      status: 404,
+      contentType: "text/plain",
+      body: "Fixture missing"
+    }));
+    await startPreset("quick");
+    await page.waitForSelector('[data-view-panel="results"]:not([hidden])', { timeout: 120000 });
+    const result = await rawResult();
+    expect(result.metadata.identifications.current?.reason).toContain("Some evidence was unavailable");
+  });
+
+  it("bounds streamed identification reads inside Chromium", async () => {
+    await page.evaluate(() => {
+      const probeWindow = window as typeof window & { __axolotlStreamPulls?: number };
+      probeWindow.__axolotlStreamPulls = 0;
+      window.fetch = () => {
+        const chunks = ["abcd", "efgh", "ijkl"];
+        let index = 0;
+        const stream = new ReadableStream<Uint8Array>({
+          pull(controller) {
+            const chunk = chunks[index];
+            index += 1;
+            probeWindow.__axolotlStreamPulls = (probeWindow.__axolotlStreamPulls ?? 0) + 1;
+            if (chunk === undefined) {
+              controller.close();
+              return;
+            }
+            controller.enqueue(new TextEncoder().encode(chunk));
+          }
+        }, { highWaterMark: 0 });
+        return Promise.resolve(new Response(stream, { status: 200 }));
+      };
+    });
+    const evidence = await page.evaluate(collectBrowserEvidence, {
+      fixtureBase: "https://identification.invalid/",
+      timeoutMs: 1000,
+      bodyLimit: 4
+    });
+    const pulls = await page.evaluate(() => {
+      const probeWindow = window as typeof window & { __axolotlStreamPulls?: number };
+      return probeWindow.__axolotlStreamPulls;
+    });
+    expect(evidence.collectionErrors).toEqual([]);
+    expect(Object.values(evidence.bodies ?? {})).toEqual(["abcd", "abcd", "abcd"]);
+    expect(pulls).toBe(3);
+  });
 
   it("cancels without saving an incomplete result", async () => {
     await startPreset("full");

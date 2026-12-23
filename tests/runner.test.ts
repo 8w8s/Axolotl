@@ -100,6 +100,23 @@ describe("runner", () => {
     await expect(promise).rejects.toBeInstanceOf(RunnerCancelledError);
   });
 
+  it("cancels while runtime metadata is still pending", async () => {
+    vi.useFakeTimers();
+    try {
+      const controller = new AbortController();
+      const pending = mockRuntime(async () => ({ value: true }));
+      pending.metadata = () => new Promise<never>(() => {});
+      const promise = runBenchmark(testConfig(), pending, { signal: controller.signal });
+      const outcome = promise.then(() => "completed", (error: unknown) => error);
+      controller.abort();
+      await vi.advanceTimersByTimeAsync(0);
+      const result = await Promise.race([outcome, Promise.resolve("pending")]);
+      expect(result).toBeInstanceOf(RunnerCancelledError);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("classifies an exceeded deadline as dnf", async () => {
     vi.useFakeTimers();
     try {

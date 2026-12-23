@@ -51,4 +51,13 @@ describe("hosted result storage", () => {
 
     expect(loadStoredResult(storage)?.composite).toEqual(composite);
   });
+
+  it("restores results saved before identification metadata existed", () => {
+    const storage = new MemoryStorage();
+    const legacy = JSON.parse(JSON.stringify(testResult({ mode: "hosted" }))) as Record<string, unknown>;
+    const metadata = legacy.metadata as Record<string, unknown>;
+    delete metadata.identifications;
+    storage.setItem("axolotl.results.v1", JSON.stringify(legacy));
+    expect(loadStoredResult(storage)?.runId).toBe("run-test");
+  });
 });
