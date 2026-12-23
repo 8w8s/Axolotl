@@ -17,33 +17,26 @@
             <path d="M10 13h20M10 20h13M10 27h20" fill="none" stroke="currentColor" stroke-width="2" />
             <circle cx="27" cy="20" r="3" fill="currentColor" />
           </svg>
-          <div>
-            <span class="brand-name">Axolotl</span>
-            <span class="brand-subtitle">Proxy behavior benchmark</span>
-          </div>
+          <span class="brand-name">Axolotl</span>
         </div>
         <p class="context-label" id="context-label">Current browsing context</p>
       </header>
 
       <nav class="view-nav" aria-label="Benchmark views">
-        <m3e-button data-view="configure" variant="tonal" size="medium" aria-current="page">Configure</m3e-button>
-        <m3e-button data-view="results" variant="text" size="medium">Results</m3e-button>
-        <m3e-button data-view="raw" variant="text" size="medium">Raw data</m3e-button>
-        <m3e-button data-view="privacy" variant="text" size="medium">Privacy</m3e-button>
+        <m3e-button data-view="configure" variant="tonal" size="small" aria-current="page">Run</m3e-button>
+        <m3e-button data-view="results" variant="text" size="small">Results</m3e-button>
+        <m3e-button data-view="privacy" variant="text" size="small">Privacy</m3e-button>
       </nav>
 
       <main id="main" tabindex="-1">
         <section data-view-panel="configure" aria-labelledby="configure-title">
           <div class="intro">
-            <div>
-              <p class="eyebrow">Engine agnostic</p>
-              <h1 id="configure-title">Measure this browsing context</h1>
-            </div>
-            <p class="intro-copy">Run original fixtures for compatibility, redirects, frames, containment, reliability, and performance. Unavailable evidence stays <strong>unknown</strong>.</p>
+            <h1 id="configure-title">Run the benchmark</h1>
+            <p class="intro-copy">Controlled checks in this browser. Nothing is uploaded.</p>
           </div>
 
           <form id="config-form" novalidate>
-            <div class="form-grid">
+            <div class="form-grid form-grid-primary">
               <m3e-form-field>
                 <label slot="label" for="preset">Preset</label>
                 <select id="preset" name="preset">
@@ -54,119 +47,118 @@
                 </select>
                 <span slot="hint" id="preset-hint">One pass over fidelity and reliability fixtures.</span>
               </m3e-form-field>
-
-              <m3e-form-field>
-                <label slot="label" for="run-label">Run label</label>
-                <input id="run-label" name="label" value="quick-local" maxlength="80" autocomplete="off" required />
-                <span slot="hint">A name you choose for the exported result.</span>
-              </m3e-form-field>
-
-              <m3e-form-field>
-                <label slot="label" for="engine-label">Engine label (optional)</label>
-                <input id="engine-label" name="engineLabel" maxlength="80" autocomplete="off" />
-                <span slot="hint">Optional declared label. Identification is inferred separately from observable behavior.</span>
-              </m3e-form-field>
-
-              <m3e-form-field>
-                <label slot="label" for="iterations">Iterations</label>
-                <input id="iterations" name="iterations" type="number" min="1" max="20" step="1" value="1" inputmode="numeric" required />
-                <span slot="hint">From 1 to 20. Run order rotates between repeats.</span>
-              </m3e-form-field>
-
-              <m3e-form-field>
-                <label slot="label" for="timeout">Timeout in milliseconds</label>
-                <input id="timeout" name="timeoutMs" type="number" min="100" max="120000" step="100" value="5000" inputmode="numeric" required />
-                <span slot="hint">From 100 to 120000. Each check has its own deadline.</span>
-              </m3e-form-field>
             </div>
 
-            <fieldset class="suite-picker" aria-describedby="suite-help">
-              <legend>Suites</legend>
-              <p id="suite-help">Select at least one. The next view explains every available and unavailable check.</p>
-              <div class="suite-options">
-                <label class="check-label"><input type="checkbox" name="suites" value="fidelity" checked /><span>Fidelity and compatibility</span></label>
-                <label class="check-label"><input type="checkbox" name="suites" value="redirects" /><span>Redirects</span></label>
-                <label class="check-label"><input type="checkbox" name="suites" value="iframes" /><span>Iframes</span></label>
-                <label class="check-label"><input type="checkbox" name="suites" value="security" /><span>Security and containment</span></label>
-                <label class="check-label"><input type="checkbox" name="suites" value="reliability" checked /><span>Reliability</span></label>
-                <label class="check-label"><input type="checkbox" name="suites" value="performance" /><span>Performance</span></label>
+            <details class="advanced-settings" id="advanced-settings">
+              <summary id="advanced-settings-summary">Advanced settings</summary>
+              <div class="form-grid">
+                <m3e-form-field>
+                  <label slot="label" for="run-label">Run label</label>
+                  <input id="run-label" name="label" value="quick-local" maxlength="80" autocomplete="off" required />
+                  <span slot="hint">A name for the exported result.</span>
+                </m3e-form-field>
+
+                <m3e-form-field>
+                  <label slot="label" for="engine-label">Engine label (optional)</label>
+                  <input id="engine-label" name="engineLabel" maxlength="80" autocomplete="off" />
+                  <span slot="hint">Identification still uses observable behavior only.</span>
+                </m3e-form-field>
+
+                <m3e-form-field>
+                  <label slot="label" for="iterations">Iterations</label>
+                  <input id="iterations" name="iterations" type="number" min="1" max="20" step="1" value="1" inputmode="numeric" required />
+                  <span slot="hint">From 1 to 20. Run order rotates between repeats.</span>
+                </m3e-form-field>
+
+                <m3e-form-field>
+                  <label slot="label" for="timeout">Timeout in milliseconds</label>
+                  <input id="timeout" name="timeoutMs" type="number" min="100" max="120000" step="100" value="5000" inputmode="numeric" required />
+                  <span slot="hint">From 100 to 120000 for each check.</span>
+                </m3e-form-field>
               </div>
-            </fieldset>
+
+              <fieldset class="suite-picker" aria-describedby="suite-help">
+                <legend>Suites</legend>
+                <p id="suite-help">Choose at least one.</p>
+                <div class="suite-options">
+                  <label class="check-label"><input type="checkbox" name="suites" value="fidelity" checked /><span>Fidelity and compatibility</span></label>
+                  <label class="check-label"><input type="checkbox" name="suites" value="redirects" /><span>Redirects</span></label>
+                  <label class="check-label"><input type="checkbox" name="suites" value="iframes" /><span>Iframes</span></label>
+                  <label class="check-label"><input type="checkbox" name="suites" value="security" /><span>Security and containment</span></label>
+                  <label class="check-label"><input type="checkbox" name="suites" value="reliability" checked /><span>Reliability</span></label>
+                  <label class="check-label"><input type="checkbox" name="suites" value="performance" /><span>Performance</span></label>
+                </div>
+              </fieldset>
+            </details>
 
             <p id="config-error" class="form-error" role="alert" hidden></p>
             <p id="config-status" class="form-status" role="status" hidden></p>
             <div class="action-row">
-              <m3e-button id="review-button" type="submit" name="action" value="review" variant="filled" size="medium">Review capabilities</m3e-button>
-              <p>Only bundled fixture files are requested. External targets are unavailable in hosted mode.</p>
+              <m3e-button id="review-button" type="submit" name="action" value="review" variant="filled" size="medium">Review and run</m3e-button>
+              <p>Bundled fixtures only. Consent comes next.</p>
             </div>
           </form>
         </section>
 
         <section data-view-panel="consent" aria-labelledby="consent-view-title" hidden>
           <div class="section-heading">
-            <div>
-              <p class="eyebrow">Review</p>
-              <h2 id="consent-view-title">Capabilities and consent</h2>
-            </div>
-            <m3e-button id="back-configure" variant="text" size="medium">Back</m3e-button>
+            <h2 id="consent-view-title">Review and consent</h2>
+            <m3e-button id="back-configure" variant="text" size="small">Back</m3e-button>
           </div>
           <p id="consent-run-summary" class="run-summary"></p>
-          <div id="capability-matrix" class="capability-matrix"></div>
 
-          <section class="consent-copy" aria-labelledby="consent-title">
-            <h3 id="consent-title">What this run collects</h3>
+          <details class="disclosure" id="capability-disclosure">
+            <summary>Checks and availability</summary>
+            <div id="capability-matrix" class="capability-matrix"></div>
+          </details>
+
+          <details class="consent-copy" id="consent-details" aria-labelledby="consent-title">
+            <summary id="consent-title">What this run collects</summary>
             <ul>
-              <li><strong>Signals:</strong> check status, fixture observations, timing and resource entries, current host, configuration hash, timestamps, rotation seeds, and run order. Browser and OS versions remain unknown when not exposed.</li>
-              <li><strong>Engine identification:</strong> current URL, runtime properties, DOM attributes, resource URLs, headers exposed to fetch, visible redirects, and controlled HTML, JavaScript, and CSS responses. Local storage and engine folders are not identification signals. Reports include candidates and confidence, or unknown.</li>
-              <li><strong>Targets:</strong> only bundled files in this site's fixtures directory. Engine identification does not read proxy passwords.</li>
-              <li><strong>Local storage:</strong> controlled fixture keys, cookies, session storage, and optional service worker or Cache API behavior. A completed result is saved under <code>axolotl.results.v1</code> only after consent. Clear results removes only that saved result. Fixture storage can persist under browser policy.</li>
-              <li><strong>Export:</strong> JSON, JSONL, CSV, and Markdown files are generated on demand in this browser. Nothing is uploaded. There is no analytics or telemetry.</li>
+              <li><strong>Signals:</strong> check status, fixture observations, timing, current host, configuration hash, timestamps, and run order.</li>
+              <li><strong>Identification:</strong> current URL, runtime properties, DOM attributes, resource URLs, exposed headers, redirects, and controlled fixture responses. Local storage and engine folders are not identification signals.</li>
+              <li><strong>Targets:</strong> bundled fixtures only. External targets are unavailable in hosted mode.</li>
+              <li><strong>Storage:</strong> controlled fixture keys, cookies, session storage, and optional service worker or Cache API behavior. Completed results stay under <code>axolotl.results.v1</code> after consent.</li>
+              <li><strong>Export:</strong> JSON, JSONL, CSV, and Markdown are generated on demand. Nothing is uploaded. There is no analytics or telemetry.</li>
             </ul>
-          </section>
+          </details>
 
           <label class="check-label consent-check" for="consent">
             <input id="consent" type="checkbox" />
-            <span>I consent to this local data collection and the controlled fixture storage described above.</span>
+            <span>I consent to the local collection and fixture storage described above.</span>
           </label>
           <p id="consent-error" class="form-error" role="alert" hidden></p>
           <div class="action-row">
             <m3e-button id="start-button" variant="filled" size="medium">Start benchmark</m3e-button>
-            <p>You can cancel the run. Incomplete results are not saved.</p>
+            <p>You can cancel. Incomplete results are not saved.</p>
           </div>
         </section>
 
         <section data-view-panel="progress" aria-labelledby="progress-title" hidden>
-          <p class="eyebrow">Run in progress</p>
-          <h2 id="progress-title">Running controlled fixtures</h2>
+          <h2 id="progress-title">Running checks</h2>
           <m3e-linear-progress-indicator id="run-progress" max="100" value="0" aria-label="Benchmark progress"></m3e-linear-progress-indicator>
           <div class="progress-copy">
             <p id="progress-count" role="status">Preparing run</p>
             <p id="current-check" aria-live="polite"></p>
           </div>
           <div class="action-row">
-            <m3e-button id="cancel-button" variant="filled" size="medium">Cancel run</m3e-button>
-            <p>Fixtures run in clipped iframes. Proxy hooks and harness overhead can affect timing.</p>
+            <m3e-button id="cancel-button" variant="outlined" size="medium">Cancel run</m3e-button>
+            <p>Timing can include proxy and harness overhead.</p>
           </div>
         </section>
 
         <section data-view-panel="results" aria-labelledby="results-title" hidden>
           <div class="section-heading">
-            <div>
-              <p class="eyebrow">Completed run</p>
-              <h2 id="results-title">Results by category</h2>
-            </div>
-            <m3e-button id="inspect-raw" variant="filled" size="medium" hidden>Inspect raw data</m3e-button>
+            <h2 id="results-title">Results</h2>
+            <m3e-button id="inspect-raw" variant="outlined" size="small" hidden>Raw data</m3e-button>
           </div>
           <div id="results-content"></div>
         </section>
 
         <section data-view-panel="raw" aria-labelledby="raw-title" hidden>
           <div class="section-heading">
-            <div>
-              <p class="eyebrow">Local evidence</p>
-              <h2 id="raw-title">Raw data and export</h2>
-            </div>
-            <m3e-button id="raw-back-results" variant="text" size="medium">Back to results</m3e-button>
+            <h2 id="raw-title">Raw data</h2>
+            <m3e-button id="raw-back-results" variant="text" size="small">Back to results</m3e-button>
           </div>
           <div id="raw-empty" class="empty-state">
             <h3>No completed run</h3>
@@ -180,7 +172,7 @@
               <m3e-button id="download-markdown" variant="outlined" size="medium">Download Markdown</m3e-button>
             </div>
             <p id="export-status" class="form-status" role="status"></p>
-            <m3e-button id="clear-results" variant="text" size="medium">Clear results</m3e-button>
+            <m3e-button id="clear-results" variant="text" size="small">Clear results</m3e-button>
             <details class="raw-details">
               <summary>Full redacted result JSON</summary>
               <pre id="raw-json" tabindex="0"></pre>
@@ -189,12 +181,11 @@
         </section>
 
         <section data-view-panel="privacy" aria-labelledby="privacy-title" hidden>
-          <p class="eyebrow">Privacy and limitations</p>
-          <h2 id="privacy-title">Local by default</h2>
+          <h2 id="privacy-title">Privacy and limits</h2>
           <div class="privacy-grid">
             <section>
               <h3>Data behavior</h3>
-              <p>No result leaves this browser unless you download it and choose to share the file. Hosted mode has no accounts, telemetry, trackers, result database, or leaderboard. Clear results removes only the saved benchmark result. Fixture cookies, storage, service workers, and cache entries can persist under browser policy.</p>
+              <p>No result leaves this browser unless you download it and choose to share the file. There are no accounts, telemetry, trackers, result database, or leaderboard. Fixture cookies, storage, service workers, and cache entries can persist under browser policy.</p>
             </section>
             <section>
               <h3>Measurement boundaries</h3>
@@ -206,26 +197,28 @@
             </section>
             <section>
               <h3>Identification and scope</h3>
-              <p>Security vectors target original controlled fixtures only. Engine identification uses only behavior visible to this tab and controlled fixture requests.</p>
+              <p>Security vectors target original controlled fixtures only. Engine identification uses behavior visible to this tab and controlled fixture requests.</p>
             </section>
           </div>
 
-          <h3>Status meanings</h3>
-          <dl class="status-list">
-            <dt>pass</dt><dd>The documented fixture expectation passed.</dd>
-            <dt>partial</dt><dd>Only part of the expectation passed or only part of the measurement was available.</dd>
-            <dt>fail</dt><dd>An observed result did not meet the fixture expectation.</dd>
-            <dt>challenge</dt><dd>A controlled challenge or access restriction was classified separately. No bypass is attempted.</dd>
-            <dt>boot-fail</dt><dd>The browser or runtime could not start the check.</dd>
-            <dt>dnf</dt><dd>The check did not finish before its deadline.</dd>
-            <dt>unknown</dt><dd>Evidence is unavailable or cannot be trusted. Unknown is never converted to zero.</dd>
-            <dt>not-applicable</dt><dd>The check does not apply to this target or browsing context.</dd>
-          </dl>
-          <m3e-button id="privacy-back" variant="text" size="medium">Back to configure</m3e-button>
+          <details class="disclosure">
+            <summary>Status meanings</summary>
+            <dl class="status-list">
+              <dt>pass</dt><dd>The documented fixture expectation passed.</dd>
+              <dt>partial</dt><dd>Only part of the expectation passed or only part of the measurement was available.</dd>
+              <dt>fail</dt><dd>An observed result did not meet the fixture expectation.</dd>
+              <dt>challenge</dt><dd>A controlled challenge or access restriction was classified separately. No bypass is attempted.</dd>
+              <dt>boot-fail</dt><dd>The browser or runtime could not start the check.</dd>
+              <dt>dnf</dt><dd>The check did not finish before its deadline.</dd>
+              <dt>unknown</dt><dd>Evidence is unavailable or cannot be trusted. Unknown is never converted to zero.</dd>
+              <dt>not-applicable</dt><dd>The check does not apply to this target or browsing context.</dd>
+            </dl>
+          </details>
+          <m3e-button id="privacy-back" variant="text" size="small">Back to run</m3e-button>
         </section>
       </main>
 
-      <footer>Original controlled fixtures. No telemetry, accounts, or public leaderboard.</footer>
+      <footer>Local only. No telemetry or accounts.</footer>
       <noscript><p class="noscript">Axolotl needs JavaScript to run local browser fixtures.</p></noscript>
     </m3e-theme>
     <script type="module" src="/src/web/main.ts"></script>

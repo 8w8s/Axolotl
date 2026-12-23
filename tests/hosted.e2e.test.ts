@@ -78,12 +78,18 @@ function unexpectedErrors(): string[] {
 describe("hosted static app", () => {
   it("loads from a project subpath and requires review and consent", async () => {
     expect(page.url()).toContain("/Axolotl/");
-    expect(await page.locator("h1").textContent()).toBe("Measure this browsing context");
+    expect(await page.locator("h1").textContent()).toBe("Run the benchmark");
+    expect(await page.locator(".view-nav m3e-button").count()).toBe(3);
+    expect(await page.locator("#advanced-settings").getAttribute("open")).toBeNull();
+    expect(await page.locator("#preset").isVisible()).toBe(true);
+    expect(await page.locator("#iterations").isVisible()).toBe(false);
     const resources = await page.evaluate(() => performance.getEntriesByType("resource").map((entry) => entry.name));
     expect(resources.some((resource) => resource.includes("/Axolotl/assets/"))).toBe(true);
     expect(await page.evaluate(() => document.fonts.check('16px "Google Sans Flex"'))).toBe(true);
 
     await reviewPreset("quick");
+    expect(await page.locator("#capability-disclosure").getAttribute("open")).toBeNull();
+    expect(await page.locator("#consent-details").getAttribute("open")).toBeNull();
     const matrix = await page.locator("#capability-matrix").textContent();
     expect(matrix).toContain("Fidelity and compatibility");
     expect(matrix).toContain("Controlled leak catcher");
@@ -98,6 +104,9 @@ describe("hosted static app", () => {
     await startPreset("current");
     await page.waitForSelector('[data-view-panel="results"]:not([hidden])', { timeout: 120000 });
     expect(await page.locator(".category-result").count()).toBe(6);
+    expect(await page.locator(".category-result .result-details").first().getAttribute("open")).toBeNull();
+    expect(await page.locator(".identification-results").getAttribute("open")).toBeNull();
+    expect(await page.locator(".issue-list").getAttribute("open")).toBeNull();
     expect(await page.locator("#results-content").textContent()).toContain("Engine identification");
     expect(await page.locator(".identification-result h4").evaluate((element) => getComputedStyle(element).marginBlockStart)).toBe("0px");
     const result = await rawResult();
@@ -231,6 +240,7 @@ describe("hosted static app", () => {
   });
 
   it("validates configuration and supports keyboard and mobile layouts", async () => {
+    await page.click("#advanced-settings-summary");
     for (const checkbox of await page.locator('input[name="suites"]').all()) await checkbox.uncheck();
     await page.click("#review-button");
     await page.waitForFunction(() => document.querySelector("#config-error")?.textContent?.includes("suites must be a non-empty array"));
