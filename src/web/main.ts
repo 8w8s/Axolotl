@@ -1,5 +1,7 @@
 import "@m3e/web/theme";
+import "@m3e/web/autocomplete";
 import "@m3e/web/button";
+import "@m3e/web/fab";
 import "@m3e/web/form-field";
 import "@m3e/web/progress-indicator";
 import "./styles.css";
@@ -22,7 +24,7 @@ import { HostedRuntime } from "./runtime.js";
 import { clearStoredResult, loadStoredResult, saveStoredResult } from "./storage.js";
 
 type ViewName = "configure" | "consent" | "progress" | "results" | "raw" | "privacy";
-type PresetName = "quick" | "full" | "current" | "custom";
+type PresetName = "quick" | "full";
 
 interface Preset {
   label: string;
@@ -32,7 +34,7 @@ interface Preset {
   hint: string;
 }
 
-const PRESETS: Record<Exclude<PresetName, "custom">, Preset> = {
+const PRESETS: Record<PresetName, Preset> = {
   quick: {
     label: "quick-local",
     suites: ["fidelity", "reliability"],
@@ -46,13 +48,6 @@ const PRESETS: Record<Exclude<PresetName, "custom">, Preset> = {
     iterations: 3,
     timeoutMs: 15000,
     hint: "Three rotated passes over all six suites."
-  },
-  current: {
-    label: "current-hosted-context",
-    suites: [...SUITES],
-    iterations: 1,
-    timeoutMs: 10000,
-    hint: "One pass over every suite in the current hosted context."
   }
 };
 
@@ -71,10 +66,10 @@ function input(id: string): HTMLInputElement {
   return element;
 }
 
-function select(id: string): HTMLSelectElement {
+function autocomplete(id: string): HTMLElementTagNameMap["m3e-autocomplete"] {
   const element = byId(id);
-  if (!(element instanceof HTMLSelectElement)) throw new Error(`Not a select: ${id}`);
-  return element;
+  if (element.tagName !== "M3E-AUTOCOMPLETE") throw new Error("Not an autocomplete: " + id);
+  return element as HTMLElementTagNameMap["m3e-autocomplete"];
 }
 
 function node(tag: string, className = "", text = ""): HTMLElement {
@@ -137,9 +132,15 @@ function showView(view: ViewName, focus = true): void {
   if (focus) byId("main").focus({ preventScroll: true });
 }
 
-function applyPreset(name: Exclude<PresetName, "custom">): void {
+function applyPreset(name: PresetName): void {
   const preset = PRESETS[name];
-  select("preset").value = name;
+  const label = name === "quick" ? "Short" : "Full";
+  const choice = autocomplete("preset-autocomplete");
+  input("preset").value = label;
+  byId("review-button").setAttribute("aria-label", "Review and run " + label + " test");
+  for (const option of choice.options) {
+    option.toggleAttribute("selected", option.value === name);
+  }
   input("run-label").value = preset.label;
   input("iterations").value = String(preset.iterations);
   input("timeout").value = String(preset.timeoutMs);
@@ -148,6 +149,12 @@ function applyPreset(name: Exclude<PresetName, "custom">): void {
     checkbox.checked = preset.suites.includes(checkbox.value as SuiteId);
   }
   clearMessages();
+}
+
+function selectedPreset(): PresetName {
+  const value = autocomplete("preset-autocomplete").value;
+  if (value === "quick" || value === "full") return value;
+  throw new ConfigError("Choose Short or Full.");
 }
 
 function readConfig(): AxolotlConfig {
@@ -366,6 +373,7 @@ function renderRaw(): void {
 function reviewConfig(): void {
   if (running) return;
   try {
+    selectedPreset();
     pendingConfig = readConfig();
     clearMessages();
     renderCapabilities(pendingConfig);
@@ -478,19 +486,20 @@ byId("config-form").addEventListener("submit", (event) => {
   reviewConfig();
 });
 
-select("preset").addEventListener("change", () => {
-  const value = select("preset").value as PresetName;
-  if (value === "custom") {
-    byId("preset-hint").textContent = "Custom settings. Review capabilities before starting.";
-  } else {
+const presetChoice = autocomplete("preset-autocomplete");
+presetChoice.filter = (option, term) => option.label.toLocaleLowerCase().includes(term.toLocaleLowerCase());
+presetChoice.addEventListener("change", () => {
+  const value = presetChoice.value;
+  if (value === "quick" || value === "full") {
     applyPreset(value);
+  } else {
+    byId("preset-hint").textContent = "Choose Short or Full.";
   }
 });
 
 byId("config-form").addEventListener("input", (event) => {
   const target = event.target;
   if (target instanceof HTMLElement && target.id === "preset") return;
-  select("preset").value = "custom";
   byId("preset-hint").textContent = "Custom settings. Review capabilities before starting.";
   showMessage("config-error", "");
   showMessage("config-status", "");

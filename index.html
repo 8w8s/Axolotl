@@ -23,7 +23,7 @@
       </header>
 
       <nav class="view-nav" aria-label="Benchmark views">
-        <m3e-button data-view="configure" variant="tonal" size="small" aria-current="page">Run</m3e-button>
+        <m3e-button data-view="configure" variant="tonal" size="small" aria-current="page">Home</m3e-button>
         <m3e-button data-view="results" variant="text" size="small">Results</m3e-button>
         <m3e-button data-view="privacy" variant="text" size="small">Privacy</m3e-button>
       </nav>
@@ -32,22 +32,31 @@
         <section data-view-panel="configure" aria-labelledby="configure-title">
           <div class="intro">
             <h1 id="configure-title">Run the benchmark</h1>
-            <p class="intro-copy">Controlled checks in this browser. Nothing is uploaded.</p>
+            <p class="intro-copy">Choose Short or Full, then press play. Nothing is uploaded.</p>
           </div>
 
           <form id="config-form" novalidate>
-            <div class="form-grid form-grid-primary">
-              <m3e-form-field>
-                <label slot="label" for="preset">Preset</label>
-                <select id="preset" name="preset">
-                  <option value="quick">Quick local</option>
-                  <option value="full">Full local</option>
-                  <option value="current">Current hosted context</option>
-                  <option value="custom">Custom</option>
-                </select>
-                <span slot="hint" id="preset-hint">One pass over fidelity and reliability fixtures.</span>
-              </m3e-form-field>
+            <div class="home-launcher">
+              <div class="length-picker">
+                <m3e-form-field hide-subscript="never">
+                  <label slot="label" for="preset">Test length</label>
+                  <input id="preset" name="preset" value="Short" autocomplete="off" aria-describedby="preset-hint" required />
+                  <span slot="hint" id="preset-hint">One pass over fidelity and reliability fixtures.</span>
+                </m3e-form-field>
+                <m3e-autocomplete id="preset-autocomplete" for="preset" required auto-activate>
+                  <m3e-option value="quick" selected>Short</m3e-option>
+                  <m3e-option value="full">Full</m3e-option>
+                </m3e-autocomplete>
+              </div>
+              <m3e-fab id="review-button" class="start-shape" type="submit" name="action" value="review" variant="primary" size="large" lowered aria-label="Review and run Short test">
+                <svg class="start-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M8 5v14l11-7z" fill="currentColor" />
+                </svg>
+              </m3e-fab>
             </div>
+
+            <p id="config-error" class="form-error" role="alert" hidden></p>
+            <p id="config-status" class="form-status" role="status" hidden></p>
 
             <details class="advanced-settings" id="advanced-settings">
               <summary id="advanced-settings-summary">Advanced settings</summary>
@@ -90,13 +99,6 @@
                 </div>
               </fieldset>
             </details>
-
-            <p id="config-error" class="form-error" role="alert" hidden></p>
-            <p id="config-status" class="form-status" role="status" hidden></p>
-            <div class="action-row">
-              <m3e-button id="review-button" type="submit" name="action" value="review" variant="filled" size="medium" shape="rounded">Review and run</m3e-button>
-              <p>Bundled fixtures only. Consent comes next.</p>
-            </div>
           </form>
         </section>
 
@@ -214,7 +216,7 @@
               <dt>not-applicable</dt><dd>The check does not apply to this target or browsing context.</dd>
             </dl>
           </details>
-          <m3e-button id="privacy-back" variant="text" size="small">Back to run</m3e-button>
+          <m3e-button id="privacy-back" variant="text" size="small">Back to Home</m3e-button>
         </section>
       </main>
 
