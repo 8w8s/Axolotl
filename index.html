@@ -19,7 +19,7 @@
         <span slot="title" class="brand-name">Axolotl</span>
       </m3e-app-bar>
 
-      <nav id="view-nav" class="view-nav" aria-label="Benchmark views" hidden>
+      <nav id="view-nav" class="view-nav" aria-label="Benchmark views">
         <m3e-button data-view="configure" variant="tonal" size="small" aria-current="page">Home</m3e-button>
         <m3e-button data-view="results" variant="text" size="small">Results</m3e-button>
         <m3e-button data-view="privacy" variant="text" size="small">Privacy</m3e-button>
@@ -27,24 +27,66 @@
 
       <main id="main" class="home-main" tabindex="-1">
         <section data-view-panel="configure" aria-labelledby="configure-title">
-          <h1 id="configure-title" class="visually-hidden">Run the benchmark</h1>
+          <div class="home-layout">
+            <div class="home-primary">
+              <header class="home-intro">
+                <h1 id="configure-title">Run a proxy benchmark</h1>
+                <p class="home-lede">Check how this browser and its proxy handle controlled fixtures. Pick a run length, review the collection details, and give consent before anything starts.</p>
+              </header>
 
-          <form id="config-form" novalidate>
-            <div class="home-launcher">
-              <button id="review-button" class="start-button" type="submit" name="action" value="review" aria-label="Review and run Short test">
-                <m3e-shape class="start-shape" name="soft-burst" aria-hidden="true">
-                  <m3e-icon class="start-icon" name="start"></m3e-icon>
-                </m3e-shape>
-              </button>
-              <m3e-filter-chip-set id="preset-chips" aria-label="Benchmark length">
-                <m3e-filter-chip value="quick" selected>Short</m3e-filter-chip>
-                <m3e-filter-chip value="full">Full</m3e-filter-chip>
-              </m3e-filter-chip-set>
+              <form id="config-form" novalidate>
+                <div class="preset-picker">
+                  <h2 id="preset-title" class="home-section-title">Choose a run</h2>
+                  <m3e-radio-group id="preset" aria-labelledby="preset-title" required>
+                    <label class="preset-option">
+                      <m3e-radio value="quick" checked></m3e-radio>
+                      <span class="preset-copy">
+                        <strong>Short</strong>
+                        <span>Fidelity and reliability. One iteration, 5000 ms per check.</span>
+                      </span>
+                    </label>
+                    <label class="preset-option">
+                      <m3e-radio value="full"></m3e-radio>
+                      <span class="preset-copy">
+                        <strong>Full</strong>
+                        <span>All six suites. Three iterations, 15000 ms per check.</span>
+                      </span>
+                    </label>
+                  </m3e-radio-group>
+                </div>
+
+                <div class="run-action">
+                  <m3e-button id="review-button" variant="filled" size="medium" type="submit" name="action" value="review">Review and run</m3e-button>
+                  <p>Bundled fixtures only. No accounts, analytics, or uploads. Results stay in this browser unless you export them.</p>
+                </div>
+
+                <p id="config-error" class="form-error" role="alert" hidden></p>
+                <p id="config-status" class="form-status" role="status" hidden></p>
+              </form>
             </div>
 
-            <p id="config-error" class="form-error" role="alert" hidden></p>
-            <p id="config-status" class="form-status" role="status" hidden></p>
-          </form>
+            <aside class="run-details" aria-labelledby="run-details-title">
+              <h2 id="run-details-title" class="home-section-title">What you will run</h2>
+              <dl class="run-facts">
+                <div><dt>Result label</dt><dd id="run-label">quick-local</dd></div>
+                <div><dt>Suite coverage</dt><dd id="run-suite-count">2 of 6</dd></div>
+                <div><dt>Iterations</dt><dd id="run-iterations">1</dd></div>
+                <div><dt>Timeout per check</dt><dd id="run-timeout">5000 ms</dd></div>
+                <div><dt>Targets</dt><dd>Bundled fixtures</dd></div>
+              </dl>
+
+              <h3>Suite breakdown</h3>
+              <ul class="suite-coverage">
+                <li data-home-suite="fidelity" data-included><span>Fidelity and compatibility</span><span data-suite-state>Included</span></li>
+                <li data-home-suite="redirects"><span>Redirects</span><span data-suite-state>Full only</span></li>
+                <li data-home-suite="iframes"><span>Iframes</span><span data-suite-state>Full only</span></li>
+                <li data-home-suite="security"><span>Security and containment</span><span data-suite-state>Full only</span></li>
+                <li data-home-suite="reliability" data-included><span>Reliability</span><span data-suite-state>Included</span></li>
+                <li data-home-suite="performance"><span>Performance</span><span data-suite-state>Full only</span></li>
+              </ul>
+              <p class="run-storage">Completed results are stored under <code>axolotl.results.v1</code> after consent. Incomplete runs are not saved.</p>
+            </aside>
+          </div>
         </section>
 
         <section data-view-panel="consent" aria-labelledby="consent-view-title" hidden>
