@@ -252,27 +252,29 @@ function renderResults(): void {
   const result = currentResult;
   const summary = node("section", "result-summary");
   summary.appendChild(node("h3", "", result.label));
-  summary.appendChild(node("p", "", `Finished ${new Date(result.finishedAt).toLocaleString()}. Run ID: ${result.runId}`));
+  summary.appendChild(node("p", "", `Finished ${new Date(result.finishedAt).toLocaleString()}.`));
   const security = result.categories.filter((category) => category.suite === "security" && category.total > 0);
   const gate = security.length > 0 ? securityGate(result.categories) : "not-applicable";
-  const gateLine = node("p", `gate-line gate-${gate}`);
-  gateLine.append(node("strong", "", `Security gate: ${gate}`), document.createTextNode(" Security failures cannot be offset by speed."));
-  summary.appendChild(gateLine);
+  if (gate !== "not-applicable") {
+    const gateLine = node("p", `gate-line gate-${gate}`);
+    gateLine.append(node("strong", "", `Security gate: ${gate}`), document.createTextNode(" Security failures cannot be offset by speed."));
+    summary.appendChild(gateLine);
+  }
   if (storageWarning) summary.appendChild(node("p", "form-error", storageWarning));
   const scoringCopy = result.composite === null
-    ? "No composite score or overall winner is produced. Hosted scores use documented fixture expectations. No direct baseline or noise-adjusted winner comparison is available."
-    : "Optional composite inputs, weights, and security gates are included in this result. No overall winner is produced. Hosted scores use documented fixture expectations. No direct baseline or noise-adjusted winner comparison is available.";
+    ? "No composite score or overall winner. Unknown results are excluded."
+    : "Composite inputs are included. No overall winner is produced.";
   summary.appendChild(node("p", "", scoringCopy));
   container.appendChild(summary);
 
   const identifications = Object.entries(result.metadata.identifications ?? {});
   if (identifications.length > 0) {
-    const identificationSection = node("section", "result-summary identification-results");
-    identificationSection.appendChild(node("h3", "", "Engine identification"));
+    const identificationSection = node("details", "result-summary identification-results");
+    identificationSection.appendChild(node("summary", "", "Engine identification"));
     identificationSection.appendChild(node(
       "p",
       "",
-      "Inferred from observable tab, URL, HTTP, and fixture behavior. Optional labels are not used. Unknown means the evidence was weak or ambiguous."
+      "Inferred from observable behavior. Optional labels are not used. Unknown means the evidence was weak or ambiguous."
     ));
     for (const [targetId, identification] of identifications) {
       const targetLabel = result.targets.find((target) => target.id === targetId)?.label ?? targetId;
@@ -313,24 +315,29 @@ function renderResults(): void {
     const heading = node("div", "category-heading");
     heading.append(node("h3", "", suiteLabels()[category.suite]), statusBadge(category.gate));
     section.appendChild(heading);
-    const metrics = node("dl", "score-grid");
+    const metrics = node("dl", "score-grid score-grid-primary");
     appendMetric(metrics, "Score", category.score === null ? "unknown" : `${formatNumber(category.score)}/100`);
     appendMetric(metrics, "Pass", String(category.passed));
-    appendMetric(metrics, "Partial", String(category.partial));
     appendMetric(metrics, "Fail", String(category.failed));
-    appendMetric(metrics, "Excluded", String(category.excluded));
     appendMetric(metrics, "Unknown", String(category.unknown));
-    appendMetric(metrics, "Median ms", formatNumber(category.timing?.medianMs));
-    appendMetric(metrics, "Range ms", `${formatNumber(category.timing?.minMs)} to ${formatNumber(category.timing?.maxMs)}`);
-    appendMetric(metrics, "Samples", String(category.timing?.sampleCount ?? 0));
     section.appendChild(metrics);
+    const details = node("details", "result-details");
+    details.appendChild(node("summary", "", "More detail"));
+    const extraMetrics = node("dl", "score-grid");
+    appendMetric(extraMetrics, "Partial", String(category.partial));
+    appendMetric(extraMetrics, "Excluded", String(category.excluded));
+    appendMetric(extraMetrics, "Median ms", formatNumber(category.timing?.medianMs));
+    appendMetric(extraMetrics, "Range ms", `${formatNumber(category.timing?.minMs)} to ${formatNumber(category.timing?.maxMs)}`);
+    appendMetric(extraMetrics, "Samples", String(category.timing?.sampleCount ?? 0));
+    details.appendChild(extraMetrics);
+    section.appendChild(details);
     categories.appendChild(section);
   }
   container.appendChild(categories);
 
   const issues = result.checks.filter((check) => check.status !== "pass");
-  const issueSection = node("section", "issue-list");
-  issueSection.appendChild(node("h3", "", "Raw failures, challenges, and unknowns"));
+  const issueSection = node("details", "issue-list");
+  issueSection.appendChild(node("summary", "", `Issues and unknowns (${issues.length})`));
   if (issues.length === 0) {
     issueSection.appendChild(node("p", "", "No failed, challenged, partial, or unknown checks."));
   } else {
