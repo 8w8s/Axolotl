@@ -40,6 +40,34 @@ export interface TargetConfig {
   engineVersion?: string;
 }
 
+export interface CompositeConfig {
+  weights: Partial<Record<SuiteId, number>>;
+}
+
+export interface CompositeInput {
+  suite: SuiteId;
+  score: number | null;
+  weight: number;
+  normalizedWeight: number;
+}
+
+export interface CompositeTargetResult {
+  targetId: string;
+  targetLabel: string;
+  score: number | null;
+  gate: "pass" | "fail" | "unknown";
+  securityGate: "pass" | "fail" | "unknown";
+  inputs: CompositeInput[];
+  reason?: string;
+}
+
+export interface CompositeResult {
+  formula: string;
+  normalization: string;
+  weights: Partial<Record<SuiteId, number>>;
+  targets: CompositeTargetResult[];
+}
+
 export interface AxolotlConfig {
   label: string;
   targets: TargetConfig[];
@@ -55,6 +83,7 @@ export interface AxolotlConfig {
   seed: number;
   engineLabel?: string;
   engineVersion?: string;
+  composite?: CompositeConfig;
 }
 
 export interface ResolvedTarget {
@@ -131,7 +160,7 @@ export type MetricValue = number | "unknown";
 
 export interface CheckObservation {
   status?: Status;
-  durationMs?: number;
+  durationMs?: number | "unknown";
   value?: unknown;
   expected?: unknown;
   actual?: unknown;
@@ -227,7 +256,7 @@ export interface BenchmarkResult {
   checks: CheckResult[];
   categories: CategoryScore[];
   exclusions: Array<{ checkId: string; targetId: string; iteration: number; reason: string }>;
-  composite: null;
+  composite: CompositeResult | null;
 }
 
 export interface RuntimeContext {

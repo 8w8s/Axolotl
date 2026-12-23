@@ -9,6 +9,7 @@ const TYPES: Record<string, string> = {
   ".css": "text/css; charset=utf-8",
   ".json": "application/json; charset=utf-8",
   ".svg": "image/svg+xml",
+  ".woff2": "font/woff2",
   ".wasm": "application/wasm"
 };
 
@@ -21,7 +22,9 @@ export async function serveWebDirectory(root: string, requestedPort = 4173): Pro
   const server: Server = createServer(async (req, res) => {
     try {
       const pathname = new URL(req.url ?? "/", "http://local.invalid").pathname;
-      const relative = pathname === "/" ? "index.html" : pathname.replace(/^\/+/, "");
+      const relative = pathname.endsWith("/")
+        ? `${pathname.replace(/^\/+/, "")}index.html`
+        : pathname.replace(/^\/+/, "");
       let file = resolve(root, relative);
       if (file !== root && !file.startsWith(root + sep)) {
         res.writeHead(403); res.end("Forbidden"); return;

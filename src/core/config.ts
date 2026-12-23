@@ -1,5 +1,5 @@
 import { SUITES } from "./types.js";
-import type { AxolotlConfig, ResolvedTarget, SuiteId, TargetConfig } from "./types.js";
+import type { AxolotlConfig, CompositeConfig, ResolvedTarget, SuiteId, TargetConfig } from "./types.js";
 
 export const DEFAULT_CONFIG: AxolotlConfig = {
   label: "local-run",
@@ -104,9 +104,34 @@ export function isLoopbackUrl(value: string): boolean {
   }
 }
 
+function parseComposite(value: unknown, errors: string[]): CompositeConfig | undefined {
+  if (value === undefined) return undefined;
+  if (!isRecord(value) || !isRecord(value.weights)) {
+    errors.push("composite.weights must be an object");
+    return undefined;
+  }
+  const weights: CompositeConfig["weights"] = {};
+  for (const [suite, weight] of Object.entries(value.weights)) {
+    if (!SUITES.includes(suite as SuiteId)) {
+      errors.push(`composite.weights contains an unknown suite: ${suite}`);
+      continue;
+    }
+    if (typeof weight !== "number" || !Number.isFinite(weight) || weight < 0) {
+      errors.push(`composite.weights.${suite} must be a finite non-negative number`);
+      continue;
+    }
+    weights[suite as SuiteId] = weight;
+  }
+  if (!Object.values(weights).some((weight) => weight > 0)) {
+    errors.push("composite.weights must include a positive weight");
+  }
+  return { weights };
+}
+
 export function parseConfig(input: unknown): AxolotlConfig {
   if (!isRecord(input)) throw new ConfigError("Configuration must be a JSON object");
   const errors: string[] = [];
+  const composite = parseComposite(input.composite, errors);
   const rawSuites = input.suites === undefined ? DEFAULT_CONFIG.suites : input.suites;
   if (!Array.isArray(rawSuites) || rawSuites.length === 0) {
     errors.push("suites must be a non-empty array");
@@ -138,7 +163,8 @@ export function parseConfig(input: unknown): AxolotlConfig {
       width: numberValue(viewportInput.width, 1280, "viewport.width", errors, 320, 3840),
       height: numberValue(viewportInput.height, 720, "viewport.height", errors, 240, 2160)
     },
-    seed: numberValue(input.seed, DEFAULT_CONFIG.seed, "seed", errors, 0, 2147483647)
+    seed: numberValue(input.seed, DEFAULT_CONFIG.seed, "seed", errors, 0, 2147483647),
+    ...(composite ? { composite } : {})
   };
   for (const key of ["engineLabel", "engineVersion"] as const) {
     const value = input[key];

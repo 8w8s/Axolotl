@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createReports, redactValue, resultsCsv, resultsMarkdown } from "../src/core/reports.js";
 import { scoreRun } from "../src/core/scoring.js";
-import { testCheck, testResult } from "./helpers.js";
+import { testCheck, testConfig, testResult } from "./helpers.js";
 
 describe("reports", () => {
   it("redacts nested credentials and complete cookie headers", () => {
@@ -39,5 +39,46 @@ describe("reports", () => {
     expect(resultsCsv(result)).toContain('"\'=2+3"');
     expect(resultsMarkdown(result)).toContain("&lt;img src=x&gt;");
     expect(resultsMarkdown(result)).not.toContain("<img src=x>");
+  });
+
+  it("redacts hyphenated and camelCase credential keys in every report format", () => {
+    const result = testResult({
+      checks: [testCheck({
+        actual: {
+          "X-Api-Key": "header-secret",
+          "Api-Key": "api-secret",
+          "Proxy-Authorization": "proxy-secret",
+          "Set-Cookie": "cookie-secret",
+          proxyAuthorization: "camel-proxy-secret",
+          setCookie: "camel-cookie-secret"
+        }
+      })]
+    });
+    const reports = createReports(result);
+    for (const content of Object.values(reports)) {
+      for (const secret of ["header-secret", "api-secret", "proxy-secret", "cookie-secret", "camel-proxy-secret", "camel-cookie-secret"]) {
+        expect(content).not.toContain(secret);
+      }
+      expect(content).toContain("[redacted]");
+    }
+  });
+
+  it("redacts URL query credentials in every report format", () => {
+    const url = "https://user:pass@example.com/?access_token=query-secret&next=1";
+    const result = testResult({
+      config: testConfig({
+        targets: [{ label: "external", url }],
+        externalTargets: true,
+        externalConsent: true
+      }),
+      checks: [testCheck({ actual: url })]
+    });
+    const reports = createReports(result);
+    for (const content of Object.values(reports)) {
+      expect(content).not.toContain("query-secret");
+      expect(content).not.toContain("user:pass");
+      expect(content).toContain("[redacted]");
+    }
+    expect(redactValue("https://user@example.com")).toBe("https://[redacted]@example.com");
   });
 });

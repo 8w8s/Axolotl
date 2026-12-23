@@ -45,19 +45,47 @@ describe("runner", () => {
     expect(firstTargets).toContain("native-1");
   });
 
-  it("runs native baselines first for external documents", async () => {
+  it("runs native baselines first and limits external targets to document observations", async () => {
     const config = testConfig({
-      targets: [{ label: "external", url: "https://example.com" }],
+      targets: [{ label: "external", url: "https://example.com", proxyUrl: "http://127.0.0.1:8080" }],
       externalTargets: true,
       externalConsent: true,
       iterations: 3
     });
-    const result = await runBenchmark(config, mockRuntime(async () => ({ value: true })));
+    let executions = 0;
+    const result = await runBenchmark(config, mockRuntime(async () => {
+      executions += 1;
+      return { value: true };
+    }));
     for (const order of result.runOrder) {
       const first = result.targets.find((target) => target.id === order.targetIds[0]);
       expect(first?.kind).toBe("native");
+      expect(first?.id).toBe("native-1");
     }
-    expect(result.checks.every((check) => check.id === "external-document")).toBe(true);
+    const documents = result.checks.filter((check) => check.id === "external-document");
+    expect(documents).toHaveLength(6);
+    expect(executions).toBe(6);
+    expect(result.checks.filter((check) => check.id !== "external-document").every((check) =>
+      check.status === "unknown" && check.durationMs === "unknown"
+    )).toBe(true);
+  });
+
+  it("keeps selected external suites visible without running fixture procedures", async () => {
+    const config = testConfig({
+      targets: [{ label: "external", url: "https://example.com", proxyUrl: "http://127.0.0.1:8080" }],
+      suites: ["redirects", "iframes"],
+      externalTargets: true,
+      externalConsent: true
+    });
+    let executions = 0;
+    const result = await runBenchmark(config, mockRuntime(async () => {
+      executions += 1;
+      return { value: true };
+    }));
+    expect(result.checks.length).toBeGreaterThan(0);
+    expect(result.runOrder[0]?.checkIds).toHaveLength(result.checks.length);
+    expect(result.checks.every((check) => check.status === "unknown" && check.durationMs === "unknown")).toBe(true);
+    expect(executions).toBe(0);
   });
 
   it("cancels even when the runtime ignores its abort signal", async () => {
@@ -95,5 +123,17 @@ describe("runner", () => {
     });
     const result = await runBenchmark(testConfig(), challenge);
     expect(result.checks.every((check) => check.status === "challenge")).toBe(true);
+  });
+
+  it("adds a composite only when configuration opts in", async () => {
+    const config = testConfig({
+      targets: [{ label: "proxy", proxyUrl: "http://127.0.0.1:8080" }],
+      suites: ["fidelity", "security"],
+      composite: { weights: { fidelity: 1 } }
+    });
+    const result = await runBenchmark(config, mockRuntime(async () => ({ value: true })));
+    expect(result.composite?.formula).toBe("sum(weight * categoryScore) / sum(weight)");
+    expect(result.composite?.targets).toHaveLength(1);
+    expect(result.composite?.targets[0]).toMatchObject({ targetId: "target-1", score: 100, gate: "pass" });
   });
 });

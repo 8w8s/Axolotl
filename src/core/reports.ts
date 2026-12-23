@@ -3,13 +3,18 @@ import type { BenchmarkResult, CheckResult } from "./types.js";
 
 const SENSITIVE_KEYS = new Set([
   "authorization",
-  "proxy-authorization",
+  "auth",
+  "proxy_authorization",
   "cookie",
-  "set-cookie",
+  "set_cookie",
   "token",
+  "tokens",
   "access_token",
   "refresh_token",
   "secret",
+  "secrets",
+  "client_secret",
+  "x_api_key",
   "password",
   "passwd",
   "credential",
@@ -21,7 +26,11 @@ const SENSITIVE_KEYS = new Set([
 export const REDACTED = "[redacted]";
 
 function sensitiveKey(key: string): boolean {
-  const normalized = key.toLowerCase().replace(/[^a-z0-9_-]/g, "_");
+  const normalized = key
+    .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "");
   return SENSITIVE_KEYS.has(normalized) || normalized.endsWith("_token") || normalized.endsWith("_password");
 }
 
@@ -31,7 +40,9 @@ export function redactValue(value: unknown, key = ""): unknown {
     return value
       .replace(/(bearer\s+)[a-z0-9._~+/=-]+/gi, `$1${REDACTED}`)
       .replace(/((?:cookie|set-cookie|authorization|proxy-authorization)\s*[:=]\s*)[^\r\n]*/gi, `$1${REDACTED}`)
-      .replace(/([a-z][a-z0-9+.-]*:\/\/)([^\s/@]+):([^\s/@]+)@/gi, `$1${REDACTED}:${REDACTED}@`);
+      .replace(/([a-z][a-z0-9+.-]*:\/\/)([^\s/@]+):([^\s/@]+)@/gi, `$1${REDACTED}:${REDACTED}@`)
+      .replace(/([a-z][a-z0-9+.-]*:\/\/)([^\s/@:]+)@/gi, `$1${REDACTED}@`)
+      .replace(/([?&](?:access[_-]?token|refresh[_-]?token|token|api[_-]?key|apikey|password|passwd|secret|client[_-]?secret)=)[^&#\s]*/gi, `$1${REDACTED}`);
   }
   if (Array.isArray(value)) return value.map((item) => redactValue(item));
   if (typeof value === "object" && value !== null) {
@@ -102,7 +113,9 @@ export function resultsMarkdown(result: BenchmarkResult): string {
     `Configuration SHA-256: ${result.configHash}`,
     `Repository commit: ${result.metadata.repositoryCommit || "unknown"}`,
     "",
-    "Native targets are reference baselines, not ranked proxy winners. No composite score is produced.",
+    result.composite
+      ? "Native targets are reference baselines, not ranked proxy winners. The optional composite is published with its inputs and security gate."
+      : "Native targets are reference baselines, not ranked proxy winners. No composite score is produced.",
     "",
     "## Category results",
     "",
@@ -111,6 +124,21 @@ export function resultsMarkdown(result: BenchmarkResult): string {
   ];
   for (const category of result.categories) {
     lines.push(`| ${suiteLabels()[category.suite]} | ${markdownValue(category.targetLabel)} | ${category.reference ? "yes" : "no"} | ${category.score ?? "unknown"} | ${category.passed} | ${category.partial} | ${category.failed} | ${category.excluded} | ${category.unknown} | ${category.gate} |`);
+  }
+  if (result.composite) {
+    lines.push("", "## Optional composite", "");
+    lines.push(`Formula: \`${result.composite.formula}\``);
+    lines.push(`Normalization: ${result.composite.normalization}`);
+    lines.push(`Weights: \`${JSON.stringify(result.composite.weights)}\``);
+    for (const target of result.composite.targets) {
+      lines.push("", `Target: ${markdownValue(target.targetLabel)}`, "");
+      lines.push(`Score: ${target.score ?? "unknown"}. Gate: ${target.gate}. Security gate: ${target.securityGate}.`);
+      if (target.reason) lines.push(`Reason: ${markdownValue(target.reason)}`);
+      lines.push("", "| Suite | Score | Weight | Normalized weight |", "| --- | --- | --- | --- |");
+      for (const input of target.inputs) {
+        lines.push(`| ${input.suite} | ${input.score ?? "unknown"} | ${input.weight} | ${input.normalizedWeight} |`);
+      }
+    }
   }
   lines.push("", "## Timing and spread", "");
   for (const category of result.categories) {

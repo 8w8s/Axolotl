@@ -1,2 +1,6 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>JavaScript redirect fixture</title></head><body><script>location.replace("./redirect-destination.html?from=js")</script></body></html>
+<html lang="en"><head><meta charset="utf-8"><title>JavaScript redirect fixture</title></head><body><script>
+const params = new URLSearchParams(location.search);
+params.set("from", "js");
+location.replace(`./redirect-destination.html?${params}`);
+</script></body></html>

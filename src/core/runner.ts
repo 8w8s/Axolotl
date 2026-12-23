@@ -1,7 +1,7 @@
 import { hashConfig } from "./hash.js";
 import { parseConfig, resolveTargets } from "./config.js";
 import { CHECK_DEFINITIONS, definitionById, definitionsForSuites } from "./registry.js";
-import { scoreRun, statusFromObservation } from "./scoring.js";
+import { compositeRun, scoreRun, statusFromObservation } from "./scoring.js";
 import type {
   AxolotlConfig,
   BenchmarkResult,
@@ -79,9 +79,20 @@ export function definitionsForTarget(
       (definition.scope === "fixture" || includeExternal)
     );
   }
-  return definitionsForSuites(config.suites, mode, includeExternal).filter((definition) =>
-    target.scope === "external" ? definition.scope === "external" : definition.scope === "fixture"
-  );
+  const definitions = definitionsForSuites(config.suites, mode, includeExternal);
+  return target.scope === "external"
+    ? definitions
+    : definitions.filter((definition) => definition.scope === "fixture");
+}
+
+function unavailableExternalFixture(target: ResolvedTarget, definition: CheckDefinition): CheckObservation | null {
+  if (target.scope !== "external" || definition.scope === "external") return null;
+  return {
+    status: "unknown",
+    durationMs: "unknown",
+    reason: "Controlled fixture procedures are not run against external targets. Only the optional document observation is available",
+    raw: { externalTarget: true, controlledFixture: false }
+  };
 }
 
 function errorKind(error: unknown): CheckObservation["errorKind"] {
@@ -210,8 +221,9 @@ export async function runBenchmark(
         const startedMs = startedAt.getTime();
         hooks.onEvent?.({ type: "check-start", checkId: definition.id, targetId: target.id, iteration });
         let observation: CheckObservation;
+        const unavailable = unavailableExternalFixture(target, definition);
         try {
-          observation = await executeWithTimeout(runtime, {
+          observation = unavailable ?? await executeWithTimeout(runtime, {
             config,
             target,
             definition,
@@ -277,7 +289,8 @@ export async function runBenchmark(
     composite: null
   };
   const scored = scoreRun(partial);
-  const result = { ...partial, categories: scored.categories, exclusions: scored.exclusions };
+  const scoredResult = { ...partial, categories: scored.categories, exclusions: scored.exclusions };
+  const result = { ...scoredResult, composite: compositeRun(scoredResult) };
   hooks.onEvent?.({ type: "run-end", result });
   return result;
 }

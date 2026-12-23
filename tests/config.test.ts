@@ -64,4 +64,16 @@ describe("configuration", () => {
       scope: "external"
     }]);
   });
+
+  it("validates optional composite weights", () => {
+    const config = parseConfig({
+      ...example,
+      composite: { weights: { fidelity: 2, performance: 1 } }
+    });
+    expect(config.composite).toEqual({ weights: { fidelity: 2, performance: 1 } });
+    expect(() => parseConfig({ ...example, composite: { weights: { fidelity: -1 } } })).toThrow(/non-negative/);
+    expect(() => parseConfig({ ...example, composite: { weights: { unknown: 1 } } })).toThrow(/unknown suite/);
+    expect(() => parseConfig({ ...example, composite: { weights: { fidelity: 0 } } })).toThrow(/positive weight/);
+    expect(() => parseConfig({ ...example, composite: { weights: [] } })).toThrow(/object/);
+  });
 });

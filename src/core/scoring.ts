@@ -5,6 +5,8 @@ import type {
   CategoryScore,
   CheckObservation,
   CheckResult,
+  CompositeResult,
+  CompositeTargetResult,
   Status,
   SuiteId,
   TimingSummary
@@ -180,4 +182,46 @@ export function securityGate(categories: CategoryScore[]): "pass" | "fail" | "un
     category.gate === "pass" && category.unknown === 0 && category.excluded === 0
   )) return "pass";
   return "unknown";
+}
+
+export const COMPOSITE_FORMULA = "sum(weight * categoryScore) / sum(weight)";
+export const COMPOSITE_NORMALIZATION = "Weights are normalized by their sum. Category scores use the 0 to 100 scale. Every configured input needs a numeric score and passing security evidence.";
+
+export function compositeRun(result: BenchmarkResult): CompositeResult | null {
+  const configured = result.config.composite;
+  if (!configured) return null;
+  const entries = Object.entries(configured.weights) as Array<[SuiteId, number]>;
+  const total = entries.reduce((sum, [, weight]) => sum + weight, 0);
+  if (total <= 0) return null;
+  const targets: CompositeTargetResult[] = result.targets.filter((target) => target.kind !== "native").map((target) => {
+    const categories = result.categories.filter((category) => category.targetId === target.id);
+    const gate = securityGate(categories);
+    const inputs = entries.map(([suite, weight]) => ({
+      suite,
+      weight,
+      normalizedWeight: weight / total,
+      score: categories.find((category) => category.suite === suite)?.score ?? null
+    }));
+    let score: number | null = null;
+    let reason: string | undefined;
+    if (gate === "fail") reason = "Security gate failed, so the composite is withheld";
+    else if (gate === "unknown") reason = "Security evidence is incomplete, so the composite is withheld";
+    else if (inputs.some((input) => input.score === null)) reason = "Every configured suite needs a numeric category score";
+    else score = Math.round(inputs.reduce((sum, input) => sum + input.weight * (input.score as number), 0) / total * 100) / 100;
+    return {
+      targetId: target.id,
+      targetLabel: target.label,
+      score,
+      gate: gate !== "pass" ? gate : score === null ? "unknown" : "pass",
+      securityGate: gate,
+      inputs,
+      ...(reason ? { reason } : {})
+    };
+  });
+  return {
+    formula: COMPOSITE_FORMULA,
+    normalization: COMPOSITE_NORMALIZATION,
+    weights: { ...configured.weights },
+    targets
+  };
 }
