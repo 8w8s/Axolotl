@@ -23,9 +23,7 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Check out the repository
-        uses: actions/checkout@v4
-        with:
-          ref: refs/heads/main
+        uses: actions/checkout@v6.0.3
       - name: Use Node.js 24
         uses: actions/setup-node@v4
         with:
