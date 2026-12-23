@@ -1,4 +1,5 @@
 (() => {
+  const runId = new URLSearchParams(location.search).get("axolotl-run") || "";
   const results = {};
   Object.defineProperty(window, "__axolotlResults", { value: results, configurable: true });
   window.axolotlPublish = (id, value) => {
@@ -13,7 +14,7 @@
     }
     node.textContent = JSON.stringify(value);
     if (window.parent !== window) {
-      window.parent.postMessage({ source: "axolotl-fixture", id, value }, "*");
+      window.parent.postMessage({ source: "axolotl-fixture", id, value, runId }, "*");
     }
   };
   window.addEventListener("message", (event) => {

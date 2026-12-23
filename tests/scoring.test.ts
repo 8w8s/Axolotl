@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   arithmeticMean,
+  COMPOSITE_FORMULA,
+  compositeRun,
   geometricMean,
   normalizedSpeedRatio,
   scoreRun,
@@ -8,7 +10,7 @@ import {
   statusFromObservation,
   timingSummary
 } from "../src/core/scoring.js";
-import { testCheck, testResult, testTarget } from "./helpers.js";
+import { testCheck, testConfig, testResult, testTarget } from "./helpers.js";
 
 describe("scoring", () => {
   it("maps observations to explicit statuses", () => {
@@ -114,5 +116,58 @@ describe("scoring", () => {
       })]
     });
     expect(securityGate(scoreRun(failed).categories)).toBe("fail");
+  });
+
+  it("publishes normalized inputs for an opt-in composite", () => {
+    const proxy = testTarget({ id: "target-1", label: "proxy", kind: "proxy" });
+    const result = testResult({
+      config: testConfig({ composite: { weights: { fidelity: 1, performance: 3 } } }),
+      targets: [testTarget(), proxy],
+      checks: [
+        testCheck({ targetId: "target-1", status: "pass" }),
+        testCheck({ id: "performance-load", suite: "performance", procedure: "performance-load", targetId: "target-1", status: "fail" }),
+        testCheck({ id: "security-headers", suite: "security", procedure: "security-headers", targetId: "target-1", status: "pass" })
+      ]
+    });
+    const scored = scoreRun(result);
+    const composite = compositeRun({ ...result, categories: scored.categories, exclusions: scored.exclusions });
+    expect(composite?.formula).toBe(COMPOSITE_FORMULA);
+    expect(composite?.targets).toHaveLength(1);
+    expect(composite?.targets[0]).toMatchObject({ targetId: "target-1", score: 25, gate: "pass", securityGate: "pass" });
+    expect(composite?.targets[0]?.inputs).toEqual([
+      { suite: "fidelity", score: 100, weight: 1, normalizedWeight: 0.25 },
+      { suite: "performance", score: 0, weight: 3, normalizedWeight: 0.75 }
+    ]);
+  });
+
+  it("withholds a composite when security fails", () => {
+    const proxy = testTarget({ id: "target-1", kind: "proxy" });
+    const result = testResult({
+      config: testConfig({ composite: { weights: { fidelity: 1 } } }),
+      targets: [proxy],
+      checks: [
+        testCheck({ targetId: "target-1", status: "pass" }),
+        testCheck({ id: "security-headers", suite: "security", procedure: "security-headers", targetId: "target-1", status: "fail" })
+      ]
+    });
+    const scored = scoreRun(result);
+    const composite = compositeRun({ ...result, categories: scored.categories, exclusions: scored.exclusions });
+    expect(composite?.targets[0]).toMatchObject({ score: null, gate: "fail", securityGate: "fail" });
+    expect(composite?.targets[0]?.reason).toContain("Security gate failed");
+  });
+
+  it("withholds a composite when security evidence is unknown", () => {
+    const proxy = testTarget({ id: "target-1", kind: "proxy" });
+    const result = testResult({
+      config: testConfig({ composite: { weights: { fidelity: 1 } } }),
+      targets: [proxy],
+      checks: [
+        testCheck({ targetId: "target-1", status: "pass" }),
+        testCheck({ id: "security-headers", suite: "security", procedure: "security-headers", targetId: "target-1", status: "unknown" })
+      ]
+    });
+    const scored = scoreRun(result);
+    const composite = compositeRun({ ...result, categories: scored.categories, exclusions: scored.exclusions });
+    expect(composite?.targets[0]).toMatchObject({ score: null, gate: "unknown", securityGate: "unknown" });
   });
 });

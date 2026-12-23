@@ -12,8 +12,8 @@ describe("registry", () => {
     }
   });
 
-  it("keeps dynamic-only procedures unavailable in hosted mode", () => {
-    for (const id of ["fidelity-websocket", "fidelity-download-upload", "fidelity-streams-range", "security-leak"]) {
+  it("keeps unsupported procedures unavailable in hosted mode", () => {
+    for (const id of ["fidelity-websocket", "fidelity-download-upload", "fidelity-streams-range", "security-leak", "external-document"]) {
       const definition = CHECK_DEFINITIONS.find((candidate) => candidate.id === id);
       expect(definition?.modes).toEqual(["cli"]);
       expect(definition?.hostedLevel).toBe("unavailable");

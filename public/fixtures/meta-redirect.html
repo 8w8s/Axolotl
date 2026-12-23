@@ -1,2 +1,9 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=./redirect-destination.html?from=meta"><title>Meta redirect fixture</title></head><body><p>Meta redirect</p></body></html>
+<html lang="en"><head><meta charset="utf-8"><title>Meta redirect fixture</title><script>
+const params = new URLSearchParams(location.search);
+params.set("from", "meta");
+const refresh = document.createElement("meta");
+refresh.httpEquiv = "refresh";
+refresh.content = `0; url=./redirect-destination.html?${params}`;
+document.head.appendChild(refresh);
+</script></head><body><p>Meta redirect</p></body></html>

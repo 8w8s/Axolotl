@@ -156,6 +156,7 @@ export class CliRuntime implements Runtime {
     const base = context.target.url ?? this.fixtures.primary;
     const file = fixture.includes(".") ? fixture : `${fixture}.html`;
     const url = new URL(`/fixtures/${file}`, base);
+    url.searchParams.set("probe", context.definition.procedure);
     if (["iframe-origin", "security-origin", "iframe-storage", "security-cache", "security-cors"].includes(context.definition.procedure)) {
       url.searchParams.set("secondary", this.fixtures.secondary);
     }

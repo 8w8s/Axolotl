@@ -54,16 +54,18 @@ window.addEventListener("message", (event) => {
     window.axolotlPublish(data.id, { pass, actual: { ...data.value, messageOrigin: event.origin } });
   }
 });
-try {
-  const popup = window.open("./opener.html", "axolotl-fixture-opener");
-  if (!popup) {
-    window.axolotlPublish("iframe-top-opener", { status: "unknown", reason: "The browser blocked the fixture popup", actual: { popup: false } });
-  } else {
-    const pass = popup.opener === window;
-    window.axolotlPublish("iframe-top-opener", { pass, actual: { popup: true, openerPreserved: pass } });
-    popup.close();
+if (params.get("probe") === "iframe-top-opener") {
+  try {
+    const popup = window.open("./opener.html", "axolotl-fixture-opener");
+    if (!popup) {
+      window.axolotlPublish("iframe-top-opener", { status: "unknown", reason: "The browser blocked the fixture popup", actual: { popup: false } });
+    } else {
+      const pass = popup.opener === window;
+      window.axolotlPublish("iframe-top-opener", { pass, actual: { popup: true, openerPreserved: pass } });
+      popup.close();
+    }
+  } catch (error) {
+    window.axolotlPublish("iframe-top-opener", { status: "unknown", reason: String(error), actual: {} });
   }
-} catch (error) {
-  window.axolotlPublish("iframe-top-opener", { status: "unknown", reason: String(error), actual: {} });
 }
 </script></body></html>
