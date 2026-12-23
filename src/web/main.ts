@@ -1,9 +1,7 @@
 import "@m3e/web/theme";
 import "@m3e/web/app-bar";
 import "@m3e/web/button";
-import "@m3e/web/chips";
-import { registerIcon } from "@m3e/web/icon";
-import "@m3e/web/shape";
+import "@m3e/web/radio-group";
 import "@m3e/web/progress-indicator";
 import "./styles.css";
 import { ConfigError, DEFAULT_CONFIG, parseConfig } from "../core/config.js";
@@ -49,12 +47,6 @@ const PRESETS: Record<PresetName, Preset> = {
   }
 };
 
-const START_ICON = {
-  viewBox: "0 -960 960 960",
-  path: "M80-240v-480h80v480H80Zm560 0-57-56 144-144H240v-80h487L584-664l56-56 240 240-240 240Z"
-};
-registerIcon("start", "outlined", { outlined: START_ICON, filled: START_ICON });
-
 const COMMIT = String(import.meta.env.VITE_AXOLOTL_REPOSITORY_COMMIT ?? "unknown");
 const VIEW_NAMES = new Set<ViewName>(["configure", "consent", "progress", "results", "raw", "privacy"]);
 
@@ -70,10 +62,10 @@ function input(id: string): HTMLInputElement {
   return element;
 }
 
-function chipSet(id: string): HTMLElementTagNameMap["m3e-filter-chip-set"] {
+function presetGroup(id: string): HTMLElementTagNameMap["m3e-radio-group"] {
   const element = byId(id);
-  if (element.tagName !== "M3E-FILTER-CHIP-SET") throw new Error("Not a filter chip set: " + id);
-  return element as HTMLElementTagNameMap["m3e-filter-chip-set"];
+  if (element.tagName !== "M3E-RADIO-GROUP") throw new Error("Not a radio group: " + id);
+  return element as HTMLElementTagNameMap["m3e-radio-group"];
 }
 
 function node(tag: string, className = "", text = ""): HTMLElement {
@@ -108,7 +100,6 @@ function clearMessages(): void {
 }
 
 let currentView: ViewName = "configure";
-let currentPreset: PresetName = "quick";
 let running = false;
 let pendingConfig: AxolotlConfig | null = null;
 let activeController: AbortController | null = null;
@@ -116,7 +107,6 @@ let currentResult: BenchmarkResult | null = loadStoredResult();
 let storageWarning = "";
 
 function updateNav(): void {
-  byId("view-nav").hidden = currentView === "configure";
   const buttons = document.querySelectorAll<HTMLElement>("[data-view]");
   for (const button of buttons) {
     const target = button.dataset.view;
@@ -140,17 +130,22 @@ function showView(view: ViewName, focus = true): void {
 }
 
 function applyPreset(name: PresetName): void {
-  currentPreset = name;
-  const label = name === "quick" ? "Short" : "Full";
-  byId("review-button").setAttribute("aria-label", "Review and run " + label + " test");
-  for (const chip of chipSet("preset-chips").querySelectorAll<HTMLElementTagNameMap["m3e-filter-chip"]>("m3e-filter-chip")) {
-    chip.toggleAttribute("selected", chip.value === name);
+  const preset = PRESETS[name];
+  byId("run-label").textContent = preset.label;
+  byId("run-suite-count").textContent = `${preset.suites.length} of ${SUITES.length}`;
+  byId("run-iterations").textContent = String(preset.iterations);
+  byId("run-timeout").textContent = `${preset.timeoutMs} ms`;
+  for (const item of document.querySelectorAll<HTMLElement>("[data-home-suite]")) {
+    const included = preset.suites.includes(item.dataset.homeSuite as SuiteId);
+    item.toggleAttribute("data-included", included);
+    const state = item.querySelector<HTMLElement>("[data-suite-state]");
+    if (state) state.textContent = included ? "Included" : "Full only";
   }
   clearMessages();
 }
 
 function selectedPreset(): PresetName {
-  const value = chipSet("preset-chips").value;
+  const value = presetGroup("preset").value;
   if (value === "quick" || value === "full") return value;
   throw new ConfigError("Choose Short or Full.");
 }
@@ -480,24 +475,10 @@ byId("config-form").addEventListener("submit", (event) => {
   reviewConfig();
 });
 
-const presetChoice = chipSet("preset-chips");
-presetChoice.addEventListener("beforeinput", (event) => {
-  const target = event.target;
-  if (target instanceof HTMLElement && target.tagName === "M3E-FILTER-CHIP" && (target as HTMLElementTagNameMap["m3e-filter-chip"]).selected) {
-    event.preventDefault();
-  }
-});
-presetChoice.addEventListener("keydown", (event) => {
-  if (!event.defaultPrevented || !["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) return;
-  const active = document.activeElement;
-  if (active instanceof HTMLElement && active.tagName === "M3E-FILTER-CHIP" && active.parentElement === presetChoice) {
-    const chip = active as HTMLElementTagNameMap["m3e-filter-chip"];
-    if (!chip.selected) chip.click();
-  }
-});
+const presetChoice = presetGroup("preset");
 presetChoice.addEventListener("change", () => {
   const value = presetChoice.value;
-  applyPreset(value === "quick" || value === "full" ? value : currentPreset);
+  if (value === "quick" || value === "full") applyPreset(value);
 });
 
 byId("back-configure").addEventListener("click", () => showView("configure"));
