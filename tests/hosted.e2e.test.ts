@@ -100,6 +100,36 @@ describe("hosted static app", () => {
     expect(pageErrors).toEqual([]);
   });
 
+  it("keeps one Material outline around each field", async () => {
+    await page.evaluate(() => customElements.whenDefined("m3e-form-field"));
+    const fields = await page.locator("m3e-form-field").evaluateAll((elements) =>
+      elements.map((field) => {
+        const controls = field.querySelectorAll("input, select, textarea");
+        const control = controls[0];
+        const style = control ? getComputedStyle(control) : null;
+        const outline = field.shadowRoot?.querySelector(".outline-start");
+        return {
+          controlCount: controls.length,
+          shadowControlCount: field.shadowRoot?.querySelectorAll("input, select, textarea").length ?? -1,
+          borderWidth: style?.borderTopWidth ?? "",
+          background: style?.backgroundColor ?? "",
+          padding: style?.padding ?? "",
+          outlineWidth: outline ? getComputedStyle(outline).borderTopWidth : ""
+        };
+      })
+    );
+    expect(fields.length).toBeGreaterThan(0);
+    for (const field of fields) {
+      expect(field.controlCount).toBe(1);
+      expect(field.shadowControlCount).toBe(0);
+      expect(field.borderWidth).toBe("0px");
+      expect(field.background).toBe("rgba(0, 0, 0, 0)");
+      expect(field.padding).toBe("0px");
+      expect(field.outlineWidth).toBe("1px");
+    }
+    expect(await page.locator("#review-button").getAttribute("shape")).toBe("rounded");
+  });
+
   it("runs every hosted registry entry and exports four redacted formats", async () => {
     await startPreset("current");
     await page.waitForSelector('[data-view-panel="results"]:not([hidden])', { timeout: 120000 });
