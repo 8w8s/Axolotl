@@ -1,8 +1,9 @@
 import "@m3e/web/theme";
-import "@m3e/web/autocomplete";
+import "@m3e/web/app-bar";
 import "@m3e/web/button";
-import "@m3e/web/fab";
-import "@m3e/web/form-field";
+import "@m3e/web/chips";
+import { registerIcon } from "@m3e/web/icon";
+import "@m3e/web/shape";
 import "@m3e/web/progress-indicator";
 import "./styles.css";
 import { ConfigError, DEFAULT_CONFIG, parseConfig } from "../core/config.js";
@@ -31,7 +32,6 @@ interface Preset {
   suites: SuiteId[];
   iterations: number;
   timeoutMs: number;
-  hint: string;
 }
 
 const PRESETS: Record<PresetName, Preset> = {
@@ -39,17 +39,21 @@ const PRESETS: Record<PresetName, Preset> = {
     label: "quick-local",
     suites: ["fidelity", "reliability"],
     iterations: 1,
-    timeoutMs: 5000,
-    hint: "One pass over fidelity and reliability fixtures."
+    timeoutMs: 5000
   },
   full: {
     label: "full-local",
     suites: [...SUITES],
     iterations: 3,
-    timeoutMs: 15000,
-    hint: "Three rotated passes over all six suites."
+    timeoutMs: 15000
   }
 };
+
+const START_ICON = {
+  viewBox: "0 -960 960 960",
+  path: "M80-240v-480h80v480H80Zm560 0-57-56 144-144H240v-80h487L584-664l56-56 240 240-240 240Z"
+};
+registerIcon("start", "outlined", { outlined: START_ICON, filled: START_ICON });
 
 const COMMIT = String(import.meta.env.VITE_AXOLOTL_REPOSITORY_COMMIT ?? "unknown");
 const VIEW_NAMES = new Set<ViewName>(["configure", "consent", "progress", "results", "raw", "privacy"]);
@@ -66,10 +70,10 @@ function input(id: string): HTMLInputElement {
   return element;
 }
 
-function autocomplete(id: string): HTMLElementTagNameMap["m3e-autocomplete"] {
+function chipSet(id: string): HTMLElementTagNameMap["m3e-filter-chip-set"] {
   const element = byId(id);
-  if (element.tagName !== "M3E-AUTOCOMPLETE") throw new Error("Not an autocomplete: " + id);
-  return element as HTMLElementTagNameMap["m3e-autocomplete"];
+  if (element.tagName !== "M3E-FILTER-CHIP-SET") throw new Error("Not a filter chip set: " + id);
+  return element as HTMLElementTagNameMap["m3e-filter-chip-set"];
 }
 
 function node(tag: string, className = "", text = ""): HTMLElement {
@@ -104,6 +108,7 @@ function clearMessages(): void {
 }
 
 let currentView: ViewName = "configure";
+let currentPreset: PresetName = "quick";
 let running = false;
 let pendingConfig: AxolotlConfig | null = null;
 let activeController: AbortController | null = null;
@@ -111,6 +116,7 @@ let currentResult: BenchmarkResult | null = loadStoredResult();
 let storageWarning = "";
 
 function updateNav(): void {
+  byId("view-nav").hidden = currentView === "configure";
   const buttons = document.querySelectorAll<HTMLElement>("[data-view]");
   for (const button of buttons) {
     const target = button.dataset.view;
@@ -128,54 +134,43 @@ function showView(view: ViewName, focus = true): void {
   for (const panel of document.querySelectorAll<HTMLElement>("[data-view-panel]")) {
     panel.hidden = panel.dataset.viewPanel !== view;
   }
+  byId("main").classList.toggle("home-main", view === "configure");
   updateNav();
   if (focus) byId("main").focus({ preventScroll: true });
 }
 
 function applyPreset(name: PresetName): void {
-  const preset = PRESETS[name];
+  currentPreset = name;
   const label = name === "quick" ? "Short" : "Full";
-  const choice = autocomplete("preset-autocomplete");
-  input("preset").value = label;
   byId("review-button").setAttribute("aria-label", "Review and run " + label + " test");
-  for (const option of choice.options) {
-    option.toggleAttribute("selected", option.value === name);
-  }
-  input("run-label").value = preset.label;
-  input("iterations").value = String(preset.iterations);
-  input("timeout").value = String(preset.timeoutMs);
-  byId("preset-hint").textContent = preset.hint;
-  for (const checkbox of document.querySelectorAll<HTMLInputElement>('input[name="suites"]')) {
-    checkbox.checked = preset.suites.includes(checkbox.value as SuiteId);
+  for (const chip of chipSet("preset-chips").querySelectorAll<HTMLElementTagNameMap["m3e-filter-chip"]>("m3e-filter-chip")) {
+    chip.toggleAttribute("selected", chip.value === name);
   }
   clearMessages();
 }
 
 function selectedPreset(): PresetName {
-  const value = autocomplete("preset-autocomplete").value;
+  const value = chipSet("preset-chips").value;
   if (value === "quick" || value === "full") return value;
   throw new ConfigError("Choose Short or Full.");
 }
 
 function readConfig(): AxolotlConfig {
-  const suites = Array.from(document.querySelectorAll<HTMLInputElement>('input[name="suites"]:checked'))
-    .map((checkbox) => checkbox.value as SuiteId);
-  const engineLabel = input("engine-label").value.trim();
+  const preset = PRESETS[selectedPreset()];
   const config = parseConfig({
     ...DEFAULT_CONFIG,
-    label: input("run-label").value.trim(),
+    label: preset.label,
     targets: [],
-    suites,
-    iterations: Number(input("iterations").value),
-    timeoutMs: Number(input("timeout").value),
+    suites: [...preset.suites],
+    iterations: preset.iterations,
+    timeoutMs: preset.timeoutMs,
     maxRedirects: 10,
     concurrency: 1,
     output: "./axolotl-results",
     externalTargets: false,
     externalConsent: false,
     viewport: { ...DEFAULT_CONFIG.viewport },
-    seed: DEFAULT_CONFIG.seed,
-    ...(engineLabel ? { engineLabel } : {})
+    seed: DEFAULT_CONFIG.seed
   });
   if (config.targets.length > 0 || config.externalTargets || config.externalConsent) {
     throw new ConfigError("Hosted mode supports bundled fixtures only");
@@ -373,7 +368,6 @@ function renderRaw(): void {
 function reviewConfig(): void {
   if (running) return;
   try {
-    selectedPreset();
     pendingConfig = readConfig();
     clearMessages();
     renderCapabilities(pendingConfig);
@@ -486,23 +480,24 @@ byId("config-form").addEventListener("submit", (event) => {
   reviewConfig();
 });
 
-const presetChoice = autocomplete("preset-autocomplete");
-presetChoice.filter = (option, term) => option.label.toLocaleLowerCase().includes(term.toLocaleLowerCase());
-presetChoice.addEventListener("change", () => {
-  const value = presetChoice.value;
-  if (value === "quick" || value === "full") {
-    applyPreset(value);
-  } else {
-    byId("preset-hint").textContent = "Choose Short or Full.";
+const presetChoice = chipSet("preset-chips");
+presetChoice.addEventListener("beforeinput", (event) => {
+  const target = event.target;
+  if (target instanceof HTMLElement && target.tagName === "M3E-FILTER-CHIP" && (target as HTMLElementTagNameMap["m3e-filter-chip"]).selected) {
+    event.preventDefault();
   }
 });
-
-byId("config-form").addEventListener("input", (event) => {
-  const target = event.target;
-  if (target instanceof HTMLElement && target.id === "preset") return;
-  byId("preset-hint").textContent = "Custom settings. Review capabilities before starting.";
-  showMessage("config-error", "");
-  showMessage("config-status", "");
+presetChoice.addEventListener("keydown", (event) => {
+  if (!event.defaultPrevented || !["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) return;
+  const active = document.activeElement;
+  if (active instanceof HTMLElement && active.tagName === "M3E-FILTER-CHIP" && active.parentElement === presetChoice) {
+    const chip = active as HTMLElementTagNameMap["m3e-filter-chip"];
+    if (!chip.selected) chip.click();
+  }
+});
+presetChoice.addEventListener("change", () => {
+  const value = presetChoice.value;
+  applyPreset(value === "quick" || value === "full" ? value : currentPreset);
 });
 
 byId("back-configure").addEventListener("click", () => showView("configure"));
@@ -557,9 +552,7 @@ for (const button of document.querySelectorAll<HTMLElement>("[data-view]")) {
   });
 }
 
-if (location.host) byId("context-label").textContent = `Context: ${location.host}`;
 applyPreset("quick");
 renderResults();
 renderRaw();
-if (currentResult) showMessage("config-status", "Restored the completed result stored in this browser.");
 showView("configure", false);
