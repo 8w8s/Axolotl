@@ -24,6 +24,8 @@ jobs:
     steps:
       - name: Check out the repository
         uses: actions/checkout@v4
+        with:
+          ref: refs/heads/main
       - name: Use Node.js 24
         uses: actions/setup-node@v4
         with:
