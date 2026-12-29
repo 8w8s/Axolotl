@@ -131,7 +131,7 @@ describe("hosted static app", () => {
     expect(await page.locator("#app-bar").evaluate((element) => element.tagName)).toBe("M3E-APP-BAR");
     expect(await page.locator("#app-bar [slot=\"title\"]").textContent()).toBe("Axolotl");
     expect(await page.locator("#app-bar [slot=\"leading\"]").count()).toBe(1);
-    expect(await page.locator("#app-bar [slot=\"trailing\"], #app-bar [slot=\"subtitle\"]").count()).toBe(0);
+    expect(await page.locator("#app-bar [slot=\"trailing\"] m3e-icon-button").count()).toBe(2);
     expect(await page.locator("#view-nav").isVisible()).toBe(true);
     expect(await page.locator("#view-nav [data-view]").evaluateAll((buttons) => buttons.map((button) => button.textContent?.trim()))).toEqual(["Home", "Results", "Privacy"]);
     expect(await page.locator("#review-button").evaluate((element) => element.tagName)).toBe("M3E-BUTTON");
@@ -162,7 +162,7 @@ describe("hosted static app", () => {
       "Included",
       "Full only"
     ]);
-    for (const selector of ["#advanced-settings", "#preset-autocomplete", ".context-label", ".intro", "footer", "m3e-fab", "m3e-autocomplete", "m3e-shape", "m3e-icon", "m3e-filter-chip-set", ".home-launcher", ".start-button"]) {
+    for (const selector of ["#advanced-settings", "#preset-autocomplete", ".context-label", ".intro", "footer", "m3e-fab", "m3e-autocomplete", "m3e-filter-chip-set", ".home-launcher", ".start-button"]) {
       expect(await page.locator(selector).count()).toBe(0);
     }
     expect(await page.locator("body").textContent()).not.toContain("Local only. No telemetry or accounts.");
@@ -383,6 +383,19 @@ describe("hosted static app", () => {
     expect(evidence.collectionErrors).toEqual([]);
     expect(Object.values(evidence.bodies ?? {})).toEqual(["abcd", "abcd", "abcd"]);
     expect(pulls).toBe(3);
+  });
+
+  it("cycles color and scheme and keeps the choice after reload", async () => {
+    const theme = page.locator("#theme");
+    await page.click("#seed-button");
+    await page.click("#scheme-button");
+    expect(await theme.getAttribute("color")).toBe("#7C5CFF");
+    expect(await theme.getAttribute("scheme")).toBe("light");
+    await page.reload();
+    await waitForHome();
+    expect(await theme.getAttribute("color")).toBe("#7C5CFF");
+    expect(await theme.getAttribute("scheme")).toBe("light");
+    expect(unexpectedErrors()).toEqual([]);
   });
 
   it("cancels without saving an incomplete result", async () => {

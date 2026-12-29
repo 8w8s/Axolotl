@@ -8,21 +8,23 @@
     <title>Axolotl proxy benchmark</title>
   </head>
   <body>
-    <m3e-theme id="theme" color="#7A4E2D" scheme="auto" contrast="medium" motion="standard" strong-focus>
+    <m3e-theme id="theme" color="#E0487A" scheme="auto" variant="vibrant" contrast="medium" motion="expressive" strong-focus>
       <a class="skip-link" href="#main">Skip to content</a>
       <m3e-app-bar id="app-bar" class="site-app-bar">
-        <svg slot="leading" class="brand-mark" viewBox="0 0 40 40" aria-hidden="true">
-          <rect x="2" y="2" width="36" height="36" rx="10" fill="none" stroke="currentColor" stroke-width="2" />
-          <path d="M10 13h20M10 20h13M10 27h20" fill="none" stroke="currentColor" stroke-width="2" />
-          <circle cx="27" cy="20" r="3" fill="currentColor" />
-        </svg>
+        <span slot="leading" class="brand-mark" aria-hidden="true"><m3e-shape name="12-sided-cookie"></m3e-shape></span>
         <span slot="title" class="brand-name">Axolotl</span>
+        <span slot="trailing" class="theme-actions">
+          <m3e-icon-button id="seed-button" aria-label="Change color"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 0 0 18c.83 0 1.5-.67 1.5-1.5 0-.39-.15-.74-.39-1.01-.23-.26-.38-.61-.38-.99 0-.83.67-1.5 1.5-1.5H16a5 5 0 0 0 5-5c0-4.42-4.03-8-9-8zm-5.500 9a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm3-4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm3 4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z"/></svg></m3e-icon-button>
+          <m3e-icon-button id="scheme-button" aria-label="Color scheme: auto"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a10 10 0 1 1 0-20 10 10 0 0 1 0 20zm1-17.93v15.86a8 8 0 0 0 0-15.86z"/></svg></m3e-icon-button>
+        </span>
       </m3e-app-bar>
 
       <nav id="view-nav" class="view-nav" aria-label="Benchmark views">
-        <m3e-button data-view="configure" variant="tonal" size="small" aria-current="page">Home</m3e-button>
-        <m3e-button data-view="results" variant="text" size="small">Results</m3e-button>
-        <m3e-button data-view="privacy" variant="text" size="small">Privacy</m3e-button>
+        <m3e-nav-bar>
+          <m3e-nav-item data-view="configure" orientation="horizontal" selected aria-current="page"><svg slot="icon" class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>Home</m3e-nav-item>
+          <m3e-nav-item data-view="results" orientation="horizontal"><svg slot="icon" class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9.2h3V19H5zM10.6 5h2.8v14h-2.8zM16.2 13H19v6h-2.8z"/></svg>Results</m3e-nav-item>
+          <m3e-nav-item data-view="privacy" orientation="horizontal"><svg slot="icon" class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1 3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z"/></svg>Privacy</m3e-nav-item>
+        </m3e-nav-bar>
       </nav>
 
       <main id="main" class="home-main" tabindex="-1">
@@ -30,6 +32,11 @@
           <div class="home-layout">
             <div class="home-primary">
               <header class="home-intro">
+                <div class="hero-shapes" aria-hidden="true">
+                  <m3e-shape name="soft-burst"></m3e-shape>
+                  <m3e-shape name="9-sided-cookie"></m3e-shape>
+                  <m3e-shape name="pill"></m3e-shape>
+                </div>
                 <h1 id="configure-title">Run a proxy benchmark</h1>
                 <p class="home-lede">Check how this browser and its proxy handle controlled fixtures. Pick a run length, review the collection details, and give consent before anything starts.</p>
               </header>
@@ -56,7 +63,7 @@
                 </div>
 
                 <div class="run-action">
-                  <m3e-button id="review-button" variant="filled" size="medium" type="submit" name="action" value="review">Review and run</m3e-button>
+                  <m3e-button id="review-button" variant="filled" size="medium" type="submit" name="action" value="review" shape="rounded">Review and run<svg slot="trailing-icon" class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z"/></svg></m3e-button>
                   <p>Bundled fixtures only. No accounts, analytics, or uploads. Results stay in this browser unless you export them.</p>
                 </div>
 
@@ -65,7 +72,7 @@
               </form>
             </div>
 
-            <aside class="run-details" aria-labelledby="run-details-title">
+            <m3e-card class="run-details" variant="filled" role="complementary" aria-labelledby="run-details-title"><div slot="content">
               <h2 id="run-details-title" class="home-section-title">What you will run</h2>
               <dl class="run-facts">
                 <div><dt>Result label</dt><dd id="run-label">quick-local</dd></div>
@@ -77,15 +84,15 @@
 
               <h3>Suite breakdown</h3>
               <ul class="suite-coverage">
-                <li data-home-suite="fidelity" data-included><span>Fidelity and compatibility</span><span data-suite-state>Included</span></li>
-                <li data-home-suite="redirects"><span>Redirects</span><span data-suite-state>Full only</span></li>
-                <li data-home-suite="iframes"><span>Iframes</span><span data-suite-state>Full only</span></li>
-                <li data-home-suite="security"><span>Security and containment</span><span data-suite-state>Full only</span></li>
-                <li data-home-suite="reliability" data-included><span>Reliability</span><span data-suite-state>Included</span></li>
-                <li data-home-suite="performance"><span>Performance</span><span data-suite-state>Full only</span></li>
+                <li data-home-suite="fidelity" data-included><span>Fidelity and compatibility</span><span data-suite-state>Included</span><m3e-shape name="flower" aria-hidden="true"></m3e-shape></li>
+                <li data-home-suite="redirects"><span>Redirects</span><span data-suite-state>Full only</span><m3e-shape name="arch" aria-hidden="true"></m3e-shape></li>
+                <li data-home-suite="iframes"><span>Iframes</span><span data-suite-state>Full only</span><m3e-shape name="4-sided-cookie" aria-hidden="true"></m3e-shape></li>
+                <li data-home-suite="security"><span>Security and containment</span><span data-suite-state>Full only</span><m3e-shape name="gem" aria-hidden="true"></m3e-shape></li>
+                <li data-home-suite="reliability" data-included><span>Reliability</span><span data-suite-state>Included</span><m3e-shape name="sunny" aria-hidden="true"></m3e-shape></li>
+                <li data-home-suite="performance"><span>Performance</span><span data-suite-state>Full only</span><m3e-shape name="soft-burst" aria-hidden="true"></m3e-shape></li>
               </ul>
               <p class="run-storage">Completed results are stored under <code>axolotl.results.v1</code> after consent. Incomplete runs are not saved.</p>
-            </aside>
+            </div></m3e-card>
           </div>
         </section>
 
@@ -96,13 +103,13 @@
           </div>
           <p id="consent-run-summary" class="run-summary"></p>
 
-          <details class="disclosure" id="capability-disclosure">
-            <summary>Checks and availability</summary>
+          <m3e-expansion-panel class="disclosure" id="capability-disclosure">
+            <span slot="header">Checks and availability</span>
             <div id="capability-matrix" class="capability-matrix"></div>
-          </details>
+          </m3e-expansion-panel>
 
-          <details class="consent-copy" id="consent-details" aria-labelledby="consent-title">
-            <summary id="consent-title">What this run collects</summary>
+          <m3e-expansion-panel class="consent-copy" id="consent-details">
+            <span slot="header">What this run collects</span>
             <ul>
               <li><strong>Signals:</strong> check status, fixture observations, timing, current host, configuration hash, timestamps, and run order.</li>
               <li><strong>Identification:</strong> current URL, runtime properties, DOM attributes, resource URLs, exposed headers, redirects, and controlled fixture responses. Local storage and engine folders are not identification signals.</li>
@@ -110,10 +117,10 @@
               <li><strong>Storage:</strong> controlled fixture keys, cookies, session storage, and optional service worker or Cache API behavior. Completed results stay under <code>axolotl.results.v1</code> after consent.</li>
               <li><strong>Export:</strong> JSON, JSONL, CSV, and Markdown are generated on demand. Nothing is uploaded. There is no analytics or telemetry.</li>
             </ul>
-          </details>
+          </m3e-expansion-panel>
 
           <label class="check-label consent-check" for="consent">
-            <input id="consent" type="checkbox" />
+            <m3e-checkbox id="consent"></m3e-checkbox>
             <span>I consent to the local collection and fixture storage described above.</span>
           </label>
           <p id="consent-error" class="form-error" role="alert" hidden></p>
@@ -125,7 +132,8 @@
 
         <section data-view-panel="progress" aria-labelledby="progress-title" hidden>
           <h2 id="progress-title">Running checks</h2>
-          <m3e-linear-progress-indicator id="run-progress" max="100" value="0" aria-label="Benchmark progress"></m3e-linear-progress-indicator>
+          <div class="progress-hero" aria-hidden="true"><m3e-loading-indicator variant="contained"></m3e-loading-indicator></div>
+          <m3e-linear-progress-indicator id="run-progress" variant="wavy" max="100" value="0" aria-label="Benchmark progress"></m3e-linear-progress-indicator>
           <div class="progress-copy">
             <p id="progress-count" role="status">Preparing run</p>
             <p id="current-check" aria-live="polite"></p>
@@ -162,36 +170,36 @@
             </div>
             <p id="export-status" class="form-status" role="status"></p>
             <m3e-button id="clear-results" variant="text" size="small">Clear results</m3e-button>
-            <details class="raw-details">
-              <summary>Full redacted result JSON</summary>
+            <m3e-expansion-panel class="raw-details">
+              <span slot="header">Full redacted result JSON</span>
               <pre id="raw-json" tabindex="0"></pre>
-            </details>
+            </m3e-expansion-panel>
           </div>
         </section>
 
         <section data-view-panel="privacy" aria-labelledby="privacy-title" hidden>
           <h2 id="privacy-title">Privacy and limits</h2>
           <div class="privacy-grid">
-            <section>
+            <m3e-card variant="filled"><section slot="content">
               <h3>Data behavior</h3>
-              <p>No result leaves this browser unless you download it and choose to share the file. There are no accounts, telemetry, trackers, result database, or leaderboard. Fixture cookies, storage, service workers, and cache entries can persist under browser policy.</p>
-            </section>
-            <section>
+              <p>No result leaves this browser unless you download it and choose to share the file. Your color and scheme choice is saved in this browser. There are no accounts, telemetry, trackers, result database, or leaderboard. Fixture cookies, storage, service workers, and cache entries can persist under browser policy.</p>
+            </section></m3e-card>
+            <m3e-card variant="filled"><section slot="content">
               <h3>Measurement boundaries</h3>
               <p>Headers exposed to fetch and final response URLs can support engine identification. Unavailable measurements are marked <strong>unknown</strong> and excluded from scoring.</p>
-            </section>
-            <section>
+            </section></m3e-card>
+            <m3e-card variant="filled"><section slot="content">
               <h3>Isolation</h3>
               <p>Each check uses a new clipped iframe with source, origin, and run-token validation. This is not an isolated JavaScript world or a fresh browser context. Proxy hooks may affect the harness.</p>
-            </section>
-            <section>
+            </section></m3e-card>
+            <m3e-card variant="filled"><section slot="content">
               <h3>Identification and scope</h3>
               <p>Security vectors target original controlled fixtures only. Engine identification uses behavior visible to this tab and controlled fixture requests.</p>
-            </section>
+            </section></m3e-card>
           </div>
 
-          <details class="disclosure">
-            <summary>Status meanings</summary>
+          <m3e-expansion-panel class="disclosure">
+            <span slot="header">Status meanings</span>
             <dl class="status-list">
               <dt>pass</dt><dd>The documented fixture expectation passed.</dd>
               <dt>partial</dt><dd>Only part of the expectation passed or only part of the measurement was available.</dd>
@@ -202,7 +210,7 @@
               <dt>unknown</dt><dd>Evidence is unavailable or cannot be trusted. Unknown is never converted to zero.</dd>
               <dt>not-applicable</dt><dd>The check does not apply to this target or browsing context.</dd>
             </dl>
-          </details>
+          </m3e-expansion-panel>
           <m3e-button id="privacy-back" variant="text" size="small">Back to Home</m3e-button>
         </section>
       </main>
