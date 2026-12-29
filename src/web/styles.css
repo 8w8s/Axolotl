@@ -206,64 +206,6 @@ h3 {
   line-height: 1.3;
 }
 
-#preset {
-  display: grid;
-  width: 100%;
-}
-
-.preset-option {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  min-height: 64px;
-  padding-block: 12px;
-  border-top: 1px solid var(--md-sys-color-outline-variant);
-  cursor: pointer;
-}
-
-.preset-option:last-child {
-  border-bottom: 1px solid var(--md-sys-color-outline-variant);
-}
-
-.preset-option m3e-radio {
-  flex: 0 0 auto;
-  margin-top: 2px;
-}
-
-.preset-copy {
-  display: grid;
-  gap: 4px;
-}
-
-.preset-copy strong {
-  font-weight: 650;
-}
-
-.preset-copy > span {
-  color: var(--md-sys-color-on-surface-variant);
-  font-size: 0.9rem;
-  line-height: 1.45;
-}
-
-.run-action {
-  margin-top: 24px;
-}
-
-.run-action m3e-button {
-  width: 100%;
-}
-
-.run-action p,
-.run-storage {
-  color: var(--md-sys-color-on-surface-variant);
-  font-size: 0.9rem;
-  line-height: 1.5;
-}
-
-.run-action p {
-  margin: 12px 0 0;
-}
-
 .run-details {
   min-width: 0;
 }
@@ -703,14 +645,6 @@ pre {
   border: 0;
 }
 
-@media (min-width: 800px) {
-  .home-layout {
-    grid-template-columns: minmax(0, 1.35fr) minmax(240px, 0.85fr);
-    gap: 40px;
-  }
-
-}
-
 @media (min-width: 540px) {
   .view-nav,
   main:not(.home-main) {
@@ -751,6 +685,85 @@ pre {
 }
 
 /* Material 3 Expressive layer */
+.home-layout {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+}
+
+.home-primary,
+.run-details {
+  width: 100%;
+  max-width: 640px;
+}
+
+.home-primary {
+  text-align: center;
+}
+
+.home-lede {
+  margin-inline: auto;
+}
+
+.orb {
+  display: grid;
+  place-items: center;
+  width: min(520px, 100%);
+  margin: 0 auto;
+  aspect-ratio: 1;
+  /* The spinning square's corners must not widen the page. */
+  overflow: clip;
+  container-type: inline-size;
+}
+
+.orb > * {
+  grid-area: 1 / 1;
+}
+
+#orb-shape {
+  --m3e-shape-size: 100cqi;
+  --m3e-shape-container-color: var(--md-sys-color-primary-container);
+  --m3e-shape-transition: 700ms var(--spring);
+  animation: spin 40s linear infinite;
+}
+
+.orb-content {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: clamp(8px, 4cqi, 24px);
+  color: var(--md-sys-color-on-primary-container);
+}
+
+#preset {
+  --m3e-chip-container-height: 40px;
+  --m3e-chip-selected-container-color: var(--md-sys-color-surface);
+  --m3e-chip-selected-container-hover-color: var(--md-sys-color-surface);
+  --m3e-chip-selected-container-focus-color: var(--md-sys-color-surface);
+  --m3e-chip-selected-label-text-color: var(--md-sys-color-primary);
+  --m3e-chip-unselected-label-text-color: var(--md-sys-color-on-primary-container);
+  --m3e-outlined-chip-outline-color: var(--md-sys-color-on-primary-container);
+  justify-content: center;
+  flex-wrap: nowrap;
+}
+
+#review-button {
+  width: clamp(150px, 46cqi, 240px);
+  --m3e-button-medium-container-height: clamp(64px, 18cqi, 96px);
+  --m3e-button-medium-label-text-font-size: clamp(1.25rem, 6cqi, 2rem);
+  --m3e-button-medium-label-text-line-height: 1.2;
+}
+
+.preset-summary {
+  margin: 0;
+  font-weight: 650;
+}
+
+.run-note {
+  max-width: 44ch;
+  margin: 16px auto 0;
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 0.9rem;
+}
 :root {
   --spring: linear(0, 0.19 5%, 0.66 14%, 0.95 22%, 1.09 30%, 1.11 36%, 1.06 45%, 0.99 58%, 0.985 70%, 1);
   --card: var(--md-sys-color-surface-container);
@@ -832,99 +845,9 @@ h1 {
 }
 
 .home-intro h1 {
-  max-width: 9ch;
+  max-width: 12ch;
+  margin-inline: auto;
   color: var(--md-sys-color-primary);
-}
-
-.hero-shapes {
-  position: absolute;
-  inset: 0 0 auto auto;
-  z-index: -1;
-  width: 130px;
-  height: 150px;
-  pointer-events: none;
-}
-
-.hero-shapes m3e-shape {
-  position: absolute;
-  --m3e-shape-transition: 900ms var(--spring);
-  animation: float 7s ease-in-out infinite alternate;
-}
-
-.hero-shapes m3e-shape:nth-child(1) {
-  right: 8px;
-  top: 0;
-  --m3e-shape-size: 88px;
-  --m3e-shape-container-color: var(--md-sys-color-primary-container);
-}
-
-.hero-shapes m3e-shape:nth-child(2) {
-  right: 70px;
-  top: 76px;
-  --m3e-shape-size: 46px;
-  --m3e-shape-container-color: var(--md-sys-color-tertiary-container);
-  animation-delay: -2s;
-}
-
-.hero-shapes m3e-shape:nth-child(3) {
-  right: 12px;
-  top: 108px;
-  --m3e-shape-size: 34px;
-  --m3e-shape-container-color: var(--md-sys-color-secondary-container);
-  animation-delay: -4s;
-}
-
-#preset {
-  gap: 4px;
-}
-
-.preset-option,
-.preset-option:last-child {
-  align-items: center;
-  padding: 16px;
-  border: 0;
-  border-radius: 8px;
-  background: var(--card);
-  transition: border-radius 0.5s var(--spring), background-color 0.25s, scale 0.3s var(--spring);
-}
-
-.preset-option:first-child {
-  border-start-start-radius: 28px;
-  border-start-end-radius: 28px;
-}
-
-.preset-option:last-child {
-  border-end-start-radius: 28px;
-  border-end-end-radius: 28px;
-}
-
-.preset-option:has(m3e-radio[checked]) {
-  border-radius: 36px;
-  background: var(--md-sys-color-primary-container);
-  color: var(--md-sys-color-on-primary-container);
-}
-
-.preset-option:has(m3e-radio[checked]) .preset-copy > span {
-  color: inherit;
-}
-
-.preset-option:has(m3e-radio[checked]) m3e-radio,
-.check-label m3e-checkbox[checked] {
-  --md-sys-color-primary: var(--md-sys-color-on-primary-container);
-  --md-sys-color-on-primary: var(--md-sys-color-primary-container);
-}
-
-.preset-option:active {
-  scale: 0.98;
-}
-
-.preset-copy strong {
-  font-size: 1.25rem;
-}
-
-#review-button {
-  --m3e-button-medium-container-height: 72px;
-  --m3e-button-medium-label-text-font-size: 1.25rem;
 }
 
 m3e-card.run-details {
@@ -1130,13 +1053,6 @@ html {
   }
 }
 
-@keyframes float {
-  to {
-    translate: -8px 12px;
-    rotate: 40deg;
-  }
-}
-
 @keyframes spin {
   to {
     rotate: 1turn;
@@ -1146,13 +1062,6 @@ html {
 .measuring *,
 m3e-theme:has(.measuring) .brand-mark m3e-shape {
   animation-play-state: paused;
-}
-
-@media (min-width: 800px) {
-  m3e-card.run-details {
-    position: sticky;
-    top: 16px;
-  }
 }
 
 @media (max-width: 599px) {
@@ -1170,20 +1079,6 @@ m3e-theme:has(.measuring) .brand-mark m3e-shape {
     padding-bottom: 112px;
   }
 
-  .hero-shapes {
-    position: static;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    width: auto;
-    height: 56px;
-    margin-bottom: 12px;
-  }
-
-  .hero-shapes m3e-shape:nth-child(n) {
-    position: static;
-    --m3e-shape-size: 44px;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

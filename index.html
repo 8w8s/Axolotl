@@ -32,41 +32,24 @@
           <div class="home-layout">
             <div class="home-primary">
               <header class="home-intro">
-                <div class="hero-shapes" aria-hidden="true">
-                  <m3e-shape name="soft-burst"></m3e-shape>
-                  <m3e-shape name="9-sided-cookie"></m3e-shape>
-                  <m3e-shape name="pill"></m3e-shape>
-                </div>
                 <h1 id="configure-title">Run a proxy benchmark</h1>
-                <p class="home-lede">Check how this browser and its proxy handle controlled fixtures. Pick a run length, review the collection details, and give consent before anything starts.</p>
+                <p class="home-lede">Check how this browser and its proxy handle controlled fixtures. You review what is collected before anything runs.</p>
               </header>
 
               <form id="config-form" novalidate>
-                <div class="preset-picker">
-                  <h2 id="preset-title" class="home-section-title">Choose a run</h2>
-                  <m3e-radio-group id="preset" aria-labelledby="preset-title" required>
-                    <label class="preset-option">
-                      <m3e-radio value="quick" checked></m3e-radio>
-                      <span class="preset-copy">
-                        <strong>Short</strong>
-                        <span>Fidelity and reliability. One iteration, 5000 ms per check.</span>
-                      </span>
-                    </label>
-                    <label class="preset-option">
-                      <m3e-radio value="full"></m3e-radio>
-                      <span class="preset-copy">
-                        <strong>Full</strong>
-                        <span>All six suites. Three iterations, 15000 ms per check.</span>
-                      </span>
-                    </label>
-                  </m3e-radio-group>
+                <div class="orb">
+                  <m3e-shape id="orb-shape" name="12-sided-cookie" aria-hidden="true"></m3e-shape>
+                  <div class="orb-content">
+                    <m3e-filter-chip-set id="preset" aria-label="Test variant" hide-selection-indicator>
+                      <m3e-filter-chip value="quick" selected>Short</m3e-filter-chip>
+                      <m3e-filter-chip value="full">Full</m3e-filter-chip>
+                    </m3e-filter-chip-set>
+                    <m3e-button id="review-button" variant="filled" size="medium" type="submit" name="action" value="review" shape="rounded">Start<svg slot="trailing-icon" class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z"/></svg></m3e-button>
+                    <p id="preset-summary" class="preset-summary" aria-live="polite"></p>
+                  </div>
                 </div>
 
-                <div class="run-action">
-                  <m3e-button id="review-button" variant="filled" size="medium" type="submit" name="action" value="review" shape="rounded">Review and run<svg slot="trailing-icon" class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z"/></svg></m3e-button>
-                  <p>Bundled fixtures only. No accounts, analytics, or uploads. Results stay in this browser unless you export them.</p>
-                </div>
-
+                <p class="run-note">Bundled fixtures only. No accounts, analytics, or uploads. Results stay in this browser unless you export them.</p>
                 <p id="config-error" class="form-error" role="alert" hidden></p>
                 <p id="config-status" class="form-status" role="status" hidden></p>
               </form>

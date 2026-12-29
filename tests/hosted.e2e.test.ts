@@ -39,8 +39,8 @@ afterAll(async () => {
 
 async function waitForHome(): Promise<void> {
   await page.waitForFunction(() => {
-    const choice = document.querySelector<HTMLElementTagNameMap["m3e-radio-group"]>("#preset");
-    return Boolean(customElements.get("m3e-theme") && customElements.get("m3e-button") && customElements.get("m3e-app-bar") && customElements.get("m3e-radio-group") && customElements.get("m3e-radio") && choice?.value === "quick");
+    const choice = document.querySelector<HTMLElementTagNameMap["m3e-filter-chip-set"]>("#preset");
+    return Boolean(customElements.get("m3e-theme") && customElements.get("m3e-button") && customElements.get("m3e-app-bar") && customElements.get("m3e-filter-chip-set") && customElements.get("m3e-filter-chip") && choice?.value === "quick");
   });
 }
 
@@ -62,15 +62,15 @@ type HomePreset = "quick" | "full";
 
 async function waitForPreset(preset: HomePreset): Promise<void> {
   await page.waitForFunction((value) => {
-    const choice = document.querySelector<HTMLElementTagNameMap["m3e-radio-group"]>("#preset");
-    const selected = Array.from(document.querySelectorAll("m3e-radio")).filter((radio) => radio.hasAttribute("checked"));
+    const choice = document.querySelector<HTMLElementTagNameMap["m3e-filter-chip-set"]>("#preset");
+    const selected = Array.from(document.querySelectorAll<HTMLElementTagNameMap["m3e-filter-chip"]>("m3e-filter-chip")).filter((chip) => chip.selected);
     const label = value === "quick" ? "quick-local" : "full-local";
     return choice?.value === value && selected.length === 1 && selected[0]?.getAttribute("value") === value && document.querySelector("#run-label")?.textContent === label;
   }, preset);
 }
 
 async function choosePreset(preset: HomePreset): Promise<void> {
-  await page.locator(`#preset m3e-radio[value="${preset}"]`).click();
+  await page.locator(`#preset m3e-filter-chip[value="${preset}"]`).click();
   await waitForPreset(preset);
 }
 
@@ -137,11 +137,11 @@ describe("hosted static app", () => {
     expect(await page.locator("#review-button").evaluate((element) => element.tagName)).toBe("M3E-BUTTON");
     expect(await page.locator("#review-button").getAttribute("type")).toBe("submit");
     expect(await page.locator("#review-button").getAttribute("variant")).toBe("filled");
-    expect(await page.locator("#review-button").textContent()).toBe("Review and run");
-    expect(await page.locator("#preset").evaluate((element) => element.tagName)).toBe("M3E-RADIO-GROUP");
-    expect(await page.locator("#preset m3e-radio").evaluateAll((radios) => radios.map((radio) => radio.getAttribute("value")))).toEqual(["quick", "full"]);
-    expect(await page.locator("#preset .preset-copy strong").evaluateAll((labels) => labels.map((label) => label.textContent))).toEqual(["Short", "Full"]);
-    expect(await page.locator("#preset m3e-radio[checked]").evaluateAll((radios) => radios.map((radio) => radio.getAttribute("value")))).toEqual(["quick"]);
+    expect(await page.locator("#review-button").textContent()).toBe("Start");
+    expect(await page.locator("#preset").evaluate((element) => element.tagName)).toBe("M3E-FILTER-CHIP-SET");
+    expect(await page.locator("#preset m3e-filter-chip").evaluateAll((radios) => radios.map((radio) => radio.getAttribute("value")))).toEqual(["quick", "full"]);
+    expect(await page.locator("#preset m3e-filter-chip").evaluateAll((chips) => chips.map((chip) => chip.textContent?.trim()))).toEqual(["Short", "Full"]);
+    expect(await page.locator("#preset m3e-filter-chip[aria-checked=\"true\"]").evaluateAll((radios) => radios.map((radio) => radio.getAttribute("value")))).toEqual(["quick"]);
     expect(await page.locator("#run-label").textContent()).toBe("quick-local");
     expect(await page.locator("#run-suite-count").textContent()).toBe("2 of 6");
     expect(await page.locator("#run-iterations").textContent()).toBe("1");
@@ -162,7 +162,7 @@ describe("hosted static app", () => {
       "Included",
       "Full only"
     ]);
-    for (const selector of ["#advanced-settings", "#preset-autocomplete", ".context-label", ".intro", "footer", "m3e-fab", "m3e-autocomplete", "m3e-filter-chip-set", ".home-launcher", ".start-button"]) {
+    for (const selector of ["#advanced-settings", "#preset-autocomplete", ".context-label", ".intro", "footer", "m3e-fab", "m3e-autocomplete", "m3e-radio", ".home-launcher", ".start-button"]) {
       expect(await page.locator(selector).count()).toBe(0);
     }
     expect(await page.locator("body").textContent()).not.toContain("Local only. No telemetry or accounts.");
@@ -185,65 +185,54 @@ describe("hosted static app", () => {
     expect(pageErrors).toEqual([]);
   });
 
-  it("uses a top-aligned asymmetric layout with visible focus", async () => {
-    const layout = await page.evaluate(() => {
-      const main = document.querySelector("main")?.getBoundingClientRect();
-      const heading = document.querySelector("h1")?.getBoundingClientRect();
-      const primary = document.querySelector(".home-primary")?.getBoundingClientRect();
-      const details = document.querySelector(".run-details")?.getBoundingClientRect();
-      const columns = getComputedStyle(document.querySelector(".home-layout") as Element).gridTemplateColumns;
-      if (!main || !heading || !primary || !details) throw new Error("Home layout was incomplete");
-      return {
-        headingOffset: heading.top - main.top,
-        primaryRight: primary.right,
-        primaryWidth: primary.width,
-        detailsLeft: details.left,
-        detailsWidth: details.width,
-        columnCount: columns.split(" ").filter(Boolean).length
-      };
-    });
-    expect(layout.headingOffset).toBeGreaterThanOrEqual(0);
-    expect(layout.headingOffset).toBeLessThan(80);
-    expect(layout.columnCount).toBe(2);
-    expect(layout.detailsLeft).toBeGreaterThanOrEqual(layout.primaryRight - 1);
-    expect(layout.primaryWidth).toBeGreaterThan(layout.detailsWidth);
-    await expectVisibleFocus('#preset m3e-radio[value="quick"]');
+  it("centers Start inside the shape with visible focus", async () => {
+    const box = async (selector: string) => {
+      const rect = await page.locator(selector).boundingBox();
+      if (!rect) throw new Error(`Missing ${selector}`);
+      return rect;
+    };
+    const orb = await box(".orb");
+    for (const selector of ["#preset", "#review-button", "#preset-summary"]) {
+      const inner = await box(selector);
+      expect(inner.x).toBeGreaterThan(orb.x);
+      expect(inner.x + inner.width).toBeLessThan(orb.x + orb.width);
+      expect(Math.abs(inner.x + inner.width / 2 - (orb.x + orb.width / 2))).toBeLessThan(2);
+    }
+    await expectVisibleFocus('#preset m3e-filter-chip[value="quick"]');
     await expectVisibleFocus("#review-button");
   });
 
   it("keeps exactly one preset selected when radios are clicked repeatedly", async () => {
     await choosePreset("full");
-    expect(await page.locator("#preset").evaluate((choice: HTMLElementTagNameMap["m3e-radio-group"]) => choice.value)).toBe("full");
+    expect(await page.locator("#preset").evaluate((choice: HTMLElementTagNameMap["m3e-filter-chip-set"]) => choice.value)).toBe("full");
     expect(await page.locator("#run-label").textContent()).toBe("full-local");
     expect(await page.locator("#run-suite-count").textContent()).toBe("6 of 6");
     expect(await page.locator("#run-iterations").textContent()).toBe("3");
     expect(await page.locator("#run-timeout").textContent()).toBe("15000 ms");
     expect(await page.locator("[data-suite-state]").evaluateAll((states) => states.map((state) => state.textContent))).toEqual(Array(6).fill("Included"));
     await choosePreset("full");
-    expect(await page.locator("#preset m3e-radio[checked]").count()).toBe(1);
-    expect(await page.locator("#preset m3e-radio[checked]").getAttribute("value")).toBe("full");
+    expect(await page.locator("#preset m3e-filter-chip[aria-checked=\"true\"]").count()).toBe(1);
+    expect(await page.locator("#preset m3e-filter-chip[aria-checked=\"true\"]").getAttribute("value")).toBe("full");
     await choosePreset("quick");
-    expect(await page.locator("#preset m3e-radio[checked]").count()).toBe(1);
-    expect(await page.locator("#preset m3e-radio[checked]").getAttribute("value")).toBe("quick");
+    expect(await page.locator("#preset m3e-filter-chip[aria-checked=\"true\"]").count()).toBe(1);
+    expect(await page.locator("#preset m3e-filter-chip[aria-checked=\"true\"]").getAttribute("value")).toBe("quick");
     expect(await page.locator("#run-label").textContent()).toBe("quick-local");
     expect(await page.locator("#run-suite-count").textContent()).toBe("2 of 6");
   });
 
   it("selects Short and Full by pointer and keyboard with the exact preset configuration", async () => {
-    expect(await page.locator("#preset m3e-radio").evaluateAll((radios) => radios.map((radio) => radio.getAttribute("value")))).toEqual(["quick", "full"]);
+    expect(await page.locator("#preset m3e-filter-chip").evaluateAll((radios) => radios.map((radio) => radio.getAttribute("value")))).toEqual(["quick", "full"]);
     await reviewPreset("full");
     expect(await page.locator("#consent-run-summary").textContent()).toBe("full-local: 3 iterations, 6 suites, 15000 ms timeout. Bundled fixtures only.");
     await page.click("#back-configure");
     await choosePreset("quick");
-    await page.locator('#preset m3e-radio[value="quick"]').focus();
+    await page.locator('#preset m3e-filter-chip[value="quick"]').focus();
     await page.keyboard.press("ArrowRight");
-    await waitForPreset("full");
     expect(await page.evaluate(() => document.activeElement?.getAttribute("value"))).toBe("full");
     await page.keyboard.press("Space");
     await waitForPreset("full");
-    expect(await page.locator("#preset m3e-radio[checked]").count()).toBe(1);
+    expect(await page.locator("#preset m3e-filter-chip[aria-checked=\"true\"]").count()).toBe(1);
     await page.keyboard.press("ArrowLeft");
-    await waitForPreset("quick");
     expect(await page.evaluate(() => document.activeElement?.getAttribute("value"))).toBe("quick");
     await page.keyboard.press("Space");
     await waitForPreset("quick");
@@ -422,7 +411,7 @@ describe("hosted static app", () => {
         columnCount: columns.split(" ").filter(Boolean).length,
         primaryBottom: primary.bottom,
         detailsTop: details.top,
-        unlabeled: Array.from(document.querySelectorAll("input, select, m3e-radio")).filter((element) => {
+        unlabeled: Array.from(document.querySelectorAll("input, select, m3e-filter-chip-set")).filter((element) => {
           const id = element.id;
           return !element.closest("label") && !(id && document.querySelector(`label[for="${id}"]`)) && !element.getAttribute("aria-label") && !element.getAttribute("aria-labelledby");
         }).length,
@@ -447,14 +436,15 @@ describe("hosted static app", () => {
     expect(await page.evaluate(() => document.activeElement?.className)).toBe("skip-link");
     await page.keyboard.press("Enter");
     expect(await page.evaluate(() => document.activeElement?.id)).toBe("main");
-    await page.locator('#preset m3e-radio[value="quick"]').focus();
+    await page.locator('#preset m3e-filter-chip[value="quick"]').focus();
     await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("Space");
     await waitForPreset("full");
     expect(await page.evaluate(() => document.activeElement?.getAttribute("value"))).toBe("full");
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior)).toBe("auto");
     await page.emulateMedia({ reducedMotion: "reduce" });
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior)).toBe("auto");
-    const motion = await page.locator('#preset m3e-radio[value="full"]').evaluate((radio) => {
+    const motion = await page.locator('#preset m3e-filter-chip[value="full"]').evaluate((radio) => {
       const outline = radio.shadowRoot?.querySelector("m3e-focus-ring")?.shadowRoot?.querySelector(".outline");
       if (!outline) throw new Error("Radio focus ring was missing");
       const style = getComputedStyle(outline);
