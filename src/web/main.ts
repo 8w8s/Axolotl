@@ -3,6 +3,14 @@ import "@m3e/web/app-bar";
 import "@m3e/web/button";
 import "@m3e/web/radio-group";
 import "@m3e/web/progress-indicator";
+import "@m3e/web/card";
+import "@m3e/web/checkbox";
+import "@m3e/web/expansion-panel";
+import "@m3e/web/icon-button";
+import "@m3e/web/loading-indicator";
+import "@m3e/web/nav-bar";
+import "@m3e/web/shape";
+import { initLook } from "./look.js";
 import "./styles.css";
 import { ConfigError, DEFAULT_CONFIG, parseConfig } from "../core/config.js";
 import { createReports } from "../core/reports.js";
@@ -56,10 +64,8 @@ function byId(id: string): HTMLElement {
   return element;
 }
 
-function input(id: string): HTMLInputElement {
-  const element = byId(id);
-  if (!(element instanceof HTMLInputElement)) throw new Error(`Not an input: ${id}`);
-  return element;
+function consentBox(): HTMLElementTagNameMap["m3e-checkbox"] {
+  return byId("consent") as HTMLElementTagNameMap["m3e-checkbox"];
 }
 
 function presetGroup(id: string): HTMLElementTagNameMap["m3e-radio-group"] {
@@ -111,10 +117,9 @@ function updateNav(): void {
   for (const button of buttons) {
     const target = button.dataset.view;
     const selected = target === currentView || (currentView === "consent" && target === "configure");
-    button.toggleAttribute("aria-current", selected);
     if (selected) button.setAttribute("aria-current", "page");
     else button.removeAttribute("aria-current");
-    button.setAttribute("variant", selected ? "tonal" : "text");
+    button.toggleAttribute("selected", selected);
     button.toggleAttribute("disabled", running);
   }
 }
@@ -199,8 +204,7 @@ function renderCapabilities(config: AxolotlConfig): void {
     heading.append(node("h3", "", suiteLabels()[suite]), statusBadge(suiteLevel(definitions)));
     section.appendChild(heading);
     section.appendChild(node("p", "capability-selection", config.suites.includes(suite) ? "Selected for this run" : "Not selected for this run"));
-    const details = node("details", "capability-details");
-    details.appendChild(node("summary", "", `Show ${definitions.length} checks`));
+    const details = panel(`Show ${definitions.length} checks`, "capability-details");
     const list = node("ul", "capability-list");
     for (const definition of definitions) {
       const item = node("li");
@@ -225,6 +229,27 @@ function appendMetric(list: HTMLElement, label: string, value: string): void {
   const wrapper = node("div");
   wrapper.append(node("dt", "", label), node("dd", "", value));
   list.appendChild(wrapper);
+}
+
+function panel(title: string, className: string): HTMLElement {
+  const element = node("m3e-expansion-panel", className);
+  const header = node("span", "", title);
+  header.slot = "header";
+  element.appendChild(header);
+  return element;
+}
+
+function scoreRing(score: number | null): HTMLElement {
+  const wrapper = node("div", "score-ring");
+  wrapper.setAttribute("role", "img");
+  wrapper.setAttribute("aria-label", score === null ? "Score unknown" : `Score ${formatNumber(score)} of 100`);
+  const ring = node("m3e-circular-progress-indicator");
+  ring.setAttribute("aria-hidden", "true");
+  ring.setAttribute("variant", "wavy");
+  ring.setAttribute("max", "100");
+  ring.setAttribute("value", String(score ?? 0));
+  wrapper.append(ring, node("span", "", score === null ? "?" : String(Math.round(score))));
+  return wrapper;
 }
 
 function actionButton(label: string, action: () => void): HTMLElement {
@@ -266,8 +291,7 @@ function renderResults(): void {
 
   const identifications = Object.entries(result.metadata.identifications ?? {});
   if (identifications.length > 0) {
-    const identificationSection = node("details", "result-summary identification-results");
-    identificationSection.appendChild(node("summary", "", "Engine identification"));
+    const identificationSection = panel("Engine identification", "identification-results");
     identificationSection.appendChild(node(
       "p",
       "",
@@ -285,8 +309,7 @@ function renderResults(): void {
         `Confidence: ${Math.round(identification.confidence * 100)}/100. ${identification.reason}`
       ));
       if (identification.candidates.length > 0) {
-        const details = node("details", "capability-details");
-        details.appendChild(node("summary", "", "Supporting signals"));
+        const details = panel("Supporting signals", "capability-details");
         const list = node("ul", "capability-list");
         for (const candidate of identification.candidates) {
           const item = node("li");
@@ -308,18 +331,19 @@ function renderResults(): void {
   const categories = node("div", "category-results");
   for (const category of result.categories) {
     if (category.total === 0) continue;
-    const section = node("section", "category-result");
+    const section = node("m3e-card", "category-result");
+    section.setAttribute("variant", "filled");
+    const body = node("div");
+    body.slot = "content";
     const heading = node("div", "category-heading");
     heading.append(node("h3", "", suiteLabels()[category.suite]), statusBadge(category.gate));
-    section.appendChild(heading);
+    body.append(heading, scoreRing(category.score));
     const metrics = node("dl", "score-grid score-grid-primary");
-    appendMetric(metrics, "Score", category.score === null ? "unknown" : `${formatNumber(category.score)}/100`);
     appendMetric(metrics, "Pass", String(category.passed));
     appendMetric(metrics, "Fail", String(category.failed));
     appendMetric(metrics, "Unknown", String(category.unknown));
-    section.appendChild(metrics);
-    const details = node("details", "result-details");
-    details.appendChild(node("summary", "", "More detail"));
+    body.appendChild(metrics);
+    const details = panel("More detail", "result-details");
     const extraMetrics = node("dl", "score-grid");
     appendMetric(extraMetrics, "Partial", String(category.partial));
     appendMetric(extraMetrics, "Excluded", String(category.excluded));
@@ -327,14 +351,14 @@ function renderResults(): void {
     appendMetric(extraMetrics, "Range ms", `${formatNumber(category.timing?.minMs)} to ${formatNumber(category.timing?.maxMs)}`);
     appendMetric(extraMetrics, "Samples", String(category.timing?.sampleCount ?? 0));
     details.appendChild(extraMetrics);
-    section.appendChild(details);
+    body.appendChild(details);
+    section.appendChild(body);
     categories.appendChild(section);
   }
   container.appendChild(categories);
 
   const issues = result.checks.filter((check) => check.status !== "pass");
-  const issueSection = node("details", "issue-list");
-  issueSection.appendChild(node("summary", "", `Issues and unknowns (${issues.length})`));
+  const issueSection = panel(`Issues and unknowns (${issues.length})`, "issue-list");
   if (issues.length === 0) {
     issueSection.appendChild(node("p", "", "No failed, challenged, partial, or unknown checks."));
   } else {
@@ -367,7 +391,7 @@ function reviewConfig(): void {
     clearMessages();
     renderCapabilities(pendingConfig);
     byId("consent-run-summary").textContent = `${pendingConfig.label}: ${pendingConfig.iterations} iterations, ${pendingConfig.suites.length} suites, ${pendingConfig.timeoutMs} ms timeout. Bundled fixtures only.`;
-    input("consent").checked = false;
+    consentBox().checked = false;
     showView("consent");
   } catch (error) {
     showMessage("config-error", errorText(error));
@@ -381,6 +405,10 @@ function progressEvent(event: RunnerEvent, config: AxolotlConfig, progress: { to
     byId("run-progress").setAttribute("max", String(Math.max(1, progress.total)));
     byId("progress-count").textContent = `Planned ${progress.total} checks`;
   } else if (event.type === "check-start") {
+    // Freeze host animations while timing is measured.
+    const timing = event.checkId.startsWith("performance-");
+    byId("main").classList.toggle("measuring", timing);
+    byId("run-progress").setAttribute("variant", timing ? "flat" : "wavy");
     byId("current-check").textContent = `Iteration ${event.iteration}: ${event.checkId}`;
   } else if (event.type === "check-end") {
     progress.completed += 1;
@@ -496,7 +524,7 @@ byId("start-button").addEventListener("click", () => {
     showView("configure");
     return;
   }
-  if (!input("consent").checked) {
+  if (!consentBox().checked) {
     showMessage("consent-error", "Consent is required before the benchmark can start.");
     return;
   }
@@ -533,6 +561,7 @@ for (const button of document.querySelectorAll<HTMLElement>("[data-view]")) {
   });
 }
 
+initLook(byId("theme"), byId("seed-button"), byId("scheme-button"));
 applyPreset("quick");
 renderResults();
 renderRaw();
