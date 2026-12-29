@@ -1,9 +1,7 @@
 const KEY = "axolotl.theme";
 const SEEDS = ["#E0487A", "#7C5CFF", "#00897B", "#C76A00"];
 const SCHEMES = ["auto", "light", "dark"];
-const MORPHS = ["soft-burst", "9-sided-cookie", "flower", "pill", "sunny", "puffy", "4-sided-cookie", "gem"];
-
-/** Material You color and scheme pickers, plus the hero shape morph. */
+/** Material You color and scheme pickers. */
 export function initLook(theme: HTMLElement, seedButton: HTMLElement, schemeButton: HTMLElement): void {
   let seed = 0;
   let scheme = 0;
@@ -30,13 +28,4 @@ export function initLook(theme: HTMLElement, seedButton: HTMLElement, schemeButt
   seedButton.addEventListener("click", () => { seed = (seed + 1) % SEEDS.length; save(); });
   schemeButton.addEventListener("click", () => { scheme = (scheme + 1) % SCHEMES.length; save(); });
   apply();
-
-  const shapes = document.querySelectorAll<HTMLElement>(".hero-shapes m3e-shape");
-  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-  let step = 0;
-  setInterval(() => {
-    if (reduced.matches || document.hidden || !shapes[0]?.offsetParent) return;
-    step += 1;
-    shapes.forEach((shape, index) => shape.setAttribute("name", MORPHS[(step + index * 3) % MORPHS.length]!));
-  }, 2400);
 }

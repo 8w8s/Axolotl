@@ -1,7 +1,7 @@
 import "@m3e/web/theme";
 import "@m3e/web/app-bar";
 import "@m3e/web/button";
-import "@m3e/web/radio-group";
+import "@m3e/web/chips";
 import "@m3e/web/progress-indicator";
 import "@m3e/web/card";
 import "@m3e/web/checkbox";
@@ -38,6 +38,8 @@ interface Preset {
   suites: SuiteId[];
   iterations: number;
   timeoutMs: number;
+  summary: string;
+  shape: "12-sided-cookie" | "soft-burst";
 }
 
 const PRESETS: Record<PresetName, Preset> = {
@@ -45,13 +47,17 @@ const PRESETS: Record<PresetName, Preset> = {
     label: "quick-local",
     suites: ["fidelity", "reliability"],
     iterations: 1,
-    timeoutMs: 5000
+    timeoutMs: 5000,
+    summary: "2 suites, 1 iteration",
+    shape: "12-sided-cookie"
   },
   full: {
     label: "full-local",
     suites: [...SUITES],
     iterations: 3,
-    timeoutMs: 15000
+    timeoutMs: 15000,
+    summary: "6 suites, 3 iterations",
+    shape: "soft-burst"
   }
 };
 
@@ -68,10 +74,10 @@ function consentBox(): HTMLElementTagNameMap["m3e-checkbox"] {
   return byId("consent") as HTMLElementTagNameMap["m3e-checkbox"];
 }
 
-function presetGroup(id: string): HTMLElementTagNameMap["m3e-radio-group"] {
+function presetGroup(id: string): HTMLElementTagNameMap["m3e-filter-chip-set"] {
   const element = byId(id);
-  if (element.tagName !== "M3E-RADIO-GROUP") throw new Error("Not a radio group: " + id);
-  return element as HTMLElementTagNameMap["m3e-radio-group"];
+  if (element.tagName !== "M3E-FILTER-CHIP-SET") throw new Error("Not a chip set: " + id);
+  return element as HTMLElementTagNameMap["m3e-filter-chip-set"];
 }
 
 function node(tag: string, className = "", text = ""): HTMLElement {
@@ -136,6 +142,8 @@ function showView(view: ViewName, focus = true): void {
 
 function applyPreset(name: PresetName): void {
   const preset = PRESETS[name];
+  byId("preset-summary").textContent = preset.summary;
+  byId("orb-shape").setAttribute("name", preset.shape);
   byId("run-label").textContent = preset.label;
   byId("run-suite-count").textContent = `${preset.suites.length} of ${SUITES.length}`;
   byId("run-iterations").textContent = String(preset.iterations);
@@ -504,9 +512,17 @@ byId("config-form").addEventListener("submit", (event) => {
 });
 
 const presetChoice = presetGroup("preset");
+let lastPreset: PresetName = "quick";
 presetChoice.addEventListener("change", () => {
   const value = presetChoice.value;
-  if (value === "quick" || value === "full") applyPreset(value);
+  if (value === "quick" || value === "full") {
+    lastPreset = value;
+    applyPreset(value);
+    return;
+  }
+  // Filter chips can be toggled off; a run always needs a variant.
+  const chip = presetChoice.querySelector<HTMLElementTagNameMap["m3e-filter-chip"]>(`[value="${lastPreset}"]`);
+  if (chip) chip.selected = true;
 });
 
 byId("back-configure").addEventListener("click", () => showView("configure"));
