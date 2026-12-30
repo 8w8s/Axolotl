@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { addScore, describeBrowser, loadScores, overallScore, verdict } from "../src/web/summary.js";
+import { testCheck, testResult } from "./helpers.js";
+import { addScore, buildSummary, describeBrowser, loadScores, overallScore, verdict } from "../src/web/summary.js";
 
 const mac = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15";
 const edge = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36 Edg/140.0";
@@ -27,5 +28,21 @@ describe("run summary", () => {
     const storage = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v) } as Storage;
     for (let score = 0; score < 12; score += 1) addScore({ score, preset: "quick", browser: "x", at: "" }, storage);
     expect(loadScores(storage).map((entry) => entry.score)).toEqual([11, 10, 9, 8, 7, 6, 5, 4, 3, 2]);
+  });
+
+  it("exports one summary with failures and gaps separated", () => {
+    const summary = buildSummary(testResult({ checks: [
+      testCheck(),
+      testCheck({ id: "fidelity-wasm", status: "fail", reason: "Authorization: Bearer secret-value" }),
+      testCheck({ id: "fidelity-websocket", status: "unknown" }),
+      testCheck({ id: "reliability-classification", suite: "reliability", status: "challenge" })
+    ] }), { userAgent: mac });
+    expect(summary).toMatchObject({
+      ranOn: { browserGuess: "Safari", osGuess: "macOS" },
+      totals: { checks: 4, pass: 1, failed: 1, challenged: 1, notMeasured: 1 },
+      failures: [{ id: "fidelity-wasm" }],
+      notMeasured: [{ id: "fidelity-websocket" }]
+    });
+    expect(JSON.stringify(summary)).not.toContain("secret-value");
   });
 });

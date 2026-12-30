@@ -1,5 +1,7 @@
 import type { EngineIdentification } from "../core/identification/index.js";
-import type { BenchmarkResult } from "../core/types.js";
+import { suiteLabels } from "../core/registry.js";
+import { redactValue } from "../core/reports.js";
+import type { BenchmarkResult, CheckResult } from "../core/types.js";
 
 const KEY = "axolotl.leaderboard.v1";
 const KEEP = 10;
@@ -54,6 +56,66 @@ export function verdict({ browser, os }: { browser: string; os: string }, identi
   }
   if (identification.candidates.length > 0) return `This looks like ${where}, with some signs of a proxy.`;
   return `This looks like a normal ${where}. No proxy detected.`;
+}
+
+// "challenge" is not here: it is the right answer for the controlled challenge check.
+const FAILED = new Set(["fail", "partial", "dnf", "boot-fail"]);
+const UNMEASURED = new Set(["unknown", "not-applicable"]);
+
+/** One readable JSON file: what ran, what passed, what did not, and our best guess about where. */
+export function buildSummary(result: BenchmarkResult, hints: BrowserHints): unknown {
+  const environment = describeBrowser(hints);
+  const identification = result.metadata.identifications?.current;
+  const row = (check: CheckResult) => ({
+    id: check.id,
+    suite: check.suite,
+    title: check.title,
+    iteration: check.iteration,
+    status: check.status,
+    durationMs: check.durationMs,
+    ...(check.reason ? { reason: check.reason } : {})
+  });
+  const count = (status: string) => result.checks.filter((check) => check.status === status).length;
+  return redactValue({
+    schema: "axolotl.summary.v1",
+    runId: result.runId,
+    variant: result.label,
+    startedAt: result.startedAt,
+    finishedAt: result.finishedAt,
+    durationMs: Date.parse(result.finishedAt) - Date.parse(result.startedAt),
+    commit: result.metadata.repositoryCommit,
+    score: overallScore(result),
+    verdict: verdict(environment, identification),
+    ranOn: {
+      host: result.metadata.host,
+      browserGuess: environment.browser,
+      osGuess: environment.os,
+      userAgent: hints.userAgent,
+      note: "Guesses from what the browser reports about itself. A proxy can fake them."
+    },
+    detection: identification ?? null,
+    totals: {
+      checks: result.checks.length,
+      pass: count("pass"),
+      failed: result.checks.filter((check) => FAILED.has(check.status)).length,
+      challenged: count("challenge"),
+      notMeasured: result.checks.filter((check) => UNMEASURED.has(check.status)).length
+    },
+    suites: result.categories.filter((category) => category.total > 0).map((category) => ({
+      suite: category.suite,
+      name: suiteLabels()[category.suite],
+      score: category.score,
+      gate: category.gate,
+      passed: category.passed,
+      partial: category.partial,
+      failed: category.failed,
+      notMeasured: category.unknown
+    })),
+    failures: result.checks.filter((check) => FAILED.has(check.status)).map(row),
+    notMeasured: result.checks.filter((check) => UNMEASURED.has(check.status)).map(row),
+    challenged: result.checks.filter((check) => check.status === "challenge").map(row),
+    checks: result.checks.map(row)
+  });
 }
 
 function valid(entry: unknown): entry is ScoreEntry {

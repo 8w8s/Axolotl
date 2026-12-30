@@ -145,6 +145,7 @@ describe("hosted static app", () => {
     expect(saved).not.toContain("frame_cookie=cookie-ok");
 
     const downloads = [
+      ["#download-summary", "axolotl-summary.json"],
       ["#download-json", "axolotl-results.json"],
       ["#download-jsonl", "axolotl-runs.jsonl"],
       ["#download-csv", "axolotl-results.csv"],

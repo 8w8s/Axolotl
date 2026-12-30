@@ -22,7 +22,7 @@ import type {
 } from "../core/types.js";
 import { HostedRuntime } from "./runtime.js";
 import { clearStoredResult, loadStoredResult, saveStoredResult } from "./storage.js";
-import { addScore, clearScores, describeBrowser, loadScores, overallScore, verdict } from "./summary.js";
+import { addScore, clearScores, describeBrowser, loadScores, buildSummary, overallScore, verdict } from "./summary.js";
 
 type ViewName = "home" | "results" | "leaderboard";
 type HomeState = "idle" | "consent" | "running" | "done";
@@ -156,8 +156,10 @@ function readConfig(): AxolotlConfig {
   return config;
 }
 
-function statusBadge(value: string): HTMLElement {
-  return node("span", "status-badge", value);
+function statusBadge(value: string, text = value): HTMLElement {
+  const badge = node("span", "status-badge", text);
+  badge.dataset.status = value;
+  return badge;
 }
 
 function panel(title: string, className = ""): HTMLElement {
@@ -190,7 +192,7 @@ function renderResults(): void {
   }
   const result = currentResult;
   const summary = node("section", "result-summary");
-  summary.appendChild(node("h3", "", result.label));
+  summary.appendChild(node("h3", "", result.label === "full-local" ? "Full run" : "Short run"));
   summary.appendChild(node("p", "", `Finished ${new Date(result.finishedAt).toLocaleString()}.`));
   const security = result.categories.filter((category) => category.suite === "security" && category.total > 0);
   const gate = security.length > 0 ? securityGate(result.categories) : "not-applicable";
@@ -212,7 +214,7 @@ function renderResults(): void {
       "Inferred from observable behavior. Optional labels are not used. Unknown means the evidence was weak or ambiguous."
     ));
     for (const [targetId, identification] of identifications) {
-      const targetLabel = result.targets.find((target) => target.id === targetId)?.label ?? targetId;
+      const targetLabel = targetId === "current" ? "This browser" : result.targets.find((target) => target.id === targetId)?.label ?? targetId;
       const section = node("section", "identification-result");
       const heading = node("div", "category-heading");
       heading.append(node("h4", "", targetLabel), statusBadge(identification.engine));
@@ -220,7 +222,7 @@ function renderResults(): void {
       section.appendChild(node(
         "p",
         "",
-        `Confidence: ${Math.round(identification.confidence * 100)}/100. ${identification.reason}`
+        identification.engine === "unknown" ? identification.reason : `Confidence: ${Math.round(identification.confidence * 100)}/100. ${identification.reason}`
       ));
       if (identification.candidates.length > 0) {
         const details = panel("Supporting signals");
@@ -250,13 +252,13 @@ function renderResults(): void {
     const body = node("div");
     body.slot = "content";
     const heading = node("div", "category-heading");
-    heading.append(node("h3", "", suiteLabels()[category.suite]), statusBadge(category.gate));
+    heading.append(node("h3", "", suiteLabels()[category.suite]), statusBadge(category.gate, category.gate === "unknown" ? "incomplete" : category.gate));
     body.appendChild(heading);
     const metrics = node("dl", "score-grid score-grid-primary");
     appendMetric(metrics, "Score", category.score === null ? "unknown" : `${formatNumber(category.score)}/100`);
     appendMetric(metrics, "Pass", String(category.passed));
     appendMetric(metrics, "Fail", String(category.failed));
-    appendMetric(metrics, "Unknown", String(category.unknown));
+    appendMetric(metrics, "Not measured", String(category.unknown));
     body.appendChild(metrics);
     const details = panel("More detail");
     const extraMetrics = node("dl", "score-grid");
@@ -300,6 +302,9 @@ function renderScore(result: BenchmarkResult): void {
   for (const category of result.categories) {
     if (category.total === 0) continue;
     const section = panel(suiteLabels()[category.suite]);
+    if (category.unknown > 0) {
+      section.querySelector('[slot="header"] > span')?.appendChild(node("small", "muted", `${category.unknown} not measured`));
+    }
     section.querySelector('[slot="header"]')?.appendChild(node("strong", "", category.score === null ? "?" : String(Math.round(category.score))));
     const list = node("ul", "checks");
     // One row per check: the worst iteration wins, so a flaky pass is not hidden.
@@ -315,10 +320,16 @@ function renderScore(result: BenchmarkResult): void {
     section.appendChild(list);
     summary.appendChild(section);
   }
+  const actions = node("div", "actions");
+  const report = node("m3e-button", "", "Download report");
+  report.id = "download-report";
+  report.setAttribute("variant", "filled");
+  report.addEventListener("click", downloadSummary);
   const again = node("m3e-button", "", "Run again");
   again.setAttribute("variant", "tonal");
   again.addEventListener("click", () => setHome("idle"));
-  summary.appendChild(again);
+  actions.append(report, again);
+  summary.appendChild(actions);
 }
 
 function renderLeaderboard(): void {
@@ -432,7 +443,16 @@ function downloadReport(key: keyof ReportFiles, filename: string, type: string):
     showMessage("export-status", "No completed result is available to export.");
     return;
   }
-  const content = createReports(currentResult)[key];
+  saveFile(createReports(currentResult)[key], filename, type);
+}
+
+function downloadSummary(): void {
+  if (!currentResult) return;
+  const content = JSON.stringify(buildSummary(currentResult, navigator), null, 2) + "\n";
+  saveFile(content, "axolotl-summary.json", "application/json;charset=utf-8");
+}
+
+function saveFile(content: string, filename: string, type: string): void {
   const url = URL.createObjectURL(new Blob([content], { type }));
   const anchor = document.createElement("a");
   anchor.href = url;
@@ -487,6 +507,7 @@ byId("cancel-button").addEventListener("click", () => {
   activeController.abort();
 });
 byId("clear-results").addEventListener("click", clearResults);
+byId("download-summary").addEventListener("click", downloadSummary);
 
 const downloads: Array<{ id: string; key: keyof ReportFiles; filename: string; type: string }> = [
   { id: "download-json", key: "results.json", filename: "axolotl-results.json", type: "application/json;charset=utf-8" },
