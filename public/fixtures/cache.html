@@ -9,8 +9,8 @@
   }
   const actual = { primary: "unknown", secondary: "unknown" };
   try {
-    actual.primary = await (await fetch("/cache", { cache: "reload" })).text();
-    actual.secondary = await (await fetch(new URL("/cache", secondary), { cache: "reload" })).text();
+    actual.primary = await (await fetch("/cache")).text();
+    actual.secondary = await (await fetch(new URL("/cache", secondary))).text();
   } catch (error) {
     actual.error = String(error);
   }

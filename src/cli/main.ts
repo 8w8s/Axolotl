@@ -61,7 +61,6 @@ function optionsFor(args: string[]): CliOptions {
     else if (arg === "--port") options.port = Number(next());
     else if (arg === "--allow-external") options.allowExternal = true;
     else if (arg === "--strict") options.strict = true;
-    else if (arg === "--help" || arg === "-h") options.label = "help";
     else throw new ConfigError(`Unknown option: ${arg}`);
   }
   if (options.port !== undefined && (!Number.isInteger(options.port) || options.port < 0 || options.port > 65535)) {
@@ -194,7 +193,7 @@ async function serveCommand(options: CliOptions): Promise<number> {
 export async function main(args: string[]): Promise<number> {
   try {
     const command = args[0] ?? "--help";
-    if (command === "--help" || command === "-h" || command === "help") {
+    if (command === "help" || args.includes("--help") || args.includes("-h") || args.length === 0) {
       console.log(HELP);
       return 0;
     }

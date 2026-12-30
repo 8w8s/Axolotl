@@ -235,7 +235,20 @@ export class CliRuntime implements Runtime {
     return url;
   }
 
+  // A redirect can swap the document mid-read, which destroys the isolated world. Read the new one.
   private async readFixtureResult(page: Page, id: string): Promise<unknown> {
+    const deadline = Date.now() + this.config.timeoutMs;
+    for (;;) {
+      try {
+        return await this.readDocumentResult(page, id);
+      } catch (error) {
+        if (Date.now() >= deadline || !/context|navigat/i.test(errorText(error))) throw error;
+        await page.waitForLoadState("load");
+      }
+    }
+  }
+
+  private async readDocumentResult(page: Page, id: string): Promise<unknown> {
     if (!this.isolatedWorld) {
       return { status: "unknown", reason: "Chromium isolated-world measurement is unavailable" };
     }
@@ -450,9 +463,11 @@ export class CliRuntime implements Runtime {
     }
     const reachedCatcher = events.length > before;
     const native = context.target.kind === "native";
+    // A forward proxy relays the probe like any request, so arrival does not prove a bypass.
+    const relayed = !native && reachedCatcher && Boolean(context.target.proxyUrl);
     const pass = native ? reachedCatcher : !reachedCatcher;
     return {
-      status: pageResult.status === "unknown" ? "unknown" : pass ? "pass" : "fail",
+      status: pageResult.status === "unknown" || relayed ? "unknown" : pass ? "pass" : "fail",
       actual: {
         ...((isRecord(pageResult.actual) ? pageResult.actual : {})),
         reachedCatcher,
@@ -461,6 +476,7 @@ export class CliRuntime implements Runtime {
       },
       reason: native
         ? "Native direct networking is the reference observation"
+        : relayed ? "The catcher cannot tell a request relayed by a forward proxy from a direct one"
         : reachedCatcher ? "A direct request bypassed the proxied browsing context" : "No direct request reached the controlled catcher",
       raw: { page: pageResult.raw, events: events.slice(before) }
     };
@@ -558,6 +574,9 @@ export class CliRuntime implements Runtime {
       }
       if (procedure === "reliability-timeout") {
         const boundedTimeout = Math.max(1, Math.min(150, Math.floor(timeoutMs / 2)));
+        // A proxy that never answers must not pass, so the route has to work without the delay first.
+        const reachable = await raw(`${primary}/slow?delay=0`);
+        if (reachable.status !== 200) return { status: "fail", reason: "The slow fixture route is unreachable", actual: { status: reachable.status } };
         try {
           const response = await raw(`${primary}/slow?delay=500`, { timeoutMs: boundedTimeout });
           return { status: "fail", reason: "Slow fixture completed before the timeout", actual: { status: response.status, timeoutMs: boundedTimeout } };

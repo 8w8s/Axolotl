@@ -274,26 +274,30 @@ export class HostedRuntime implements Runtime {
 
   private async slowFixture(context: RuntimeContext): Promise<CheckObservation> {
     const timeoutMs = Math.max(1, Math.min(150, Math.floor(context.config.timeoutMs / 2)));
+    const session = this.openFixture(context, "slow.html", { delay: String(Math.max(500, timeoutMs * 2)) });
     try {
-      const value = await this.readFixture(context, "slow.html", {
-        timeoutMs,
-        params: { delay: String(Math.max(500, timeoutMs * 2)) }
-      });
-      return {
-        status: "fail",
-        reason: "The controlled slow fixture completed before the expected timeout",
-        actual: value,
-        raw: value
-      };
-    } catch (error) {
-      if (!(error instanceof Error) || error.name !== "TimeoutError") throw error;
-      return {
-        status: "pass",
-        reason: "The controlled slow fixture exceeded the expected iframe deadline",
-        actual: { classification: "dnf", timeoutMs },
-        metrics: { timeoutMs },
-        raw: { classification: "dnf", timeoutMs, isolatedWorld: false, contextIsolation: "iframe" }
-      };
+      // Outside the inner catch on purpose: a page that never loads is a DNF, not a pass.
+      await session.read("reliability-timeout-started", Math.max(1, context.config.timeoutMs - timeoutMs - 50), context.signal);
+      try {
+        const value = await session.read(context.definition.id, timeoutMs, context.signal);
+        return {
+          status: "fail",
+          reason: "The controlled slow fixture completed before the expected timeout",
+          actual: value,
+          raw: value
+        };
+      } catch (error) {
+        if (!(error instanceof Error) || error.name !== "TimeoutError") throw error;
+        return {
+          status: "pass",
+          reason: "The controlled slow fixture exceeded the expected iframe deadline",
+          actual: { classification: "dnf", timeoutMs },
+          metrics: { timeoutMs },
+          raw: { classification: "dnf", timeoutMs, isolatedWorld: false, contextIsolation: "iframe" }
+        };
+      }
+    } finally {
+      session.close();
     }
   }
 

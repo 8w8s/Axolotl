@@ -98,7 +98,7 @@ function validHttpUrl(value: string): boolean {
 export function isLoopbackUrl(value: string): boolean {
   try {
     const url = new URL(value);
-    return ["127.0.0.1", "localhost", "::1"].includes(url.hostname);
+    return ["127.0.0.1", "localhost", "[::1]"].includes(url.hostname);
   } catch {
     return false;
   }

@@ -3,6 +3,8 @@
 <body><script src="./fixture.js"></script><script>
 const requested = Number(new URLSearchParams(location.search).get("delay") || 500);
 const delay = Number.isFinite(requested) ? Math.max(0, Math.min(requested, 120000)) : 500;
+// proves the page loaded, so a fixture that never arrives cannot count as a timeout pass
+window.axolotlPublish("reliability-timeout-started", true);
 setTimeout(() => {
   window.axolotlPublish("reliability-timeout", { pass: false, actual: { classification: "completed", delay } });
 }, delay);

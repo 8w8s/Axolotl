@@ -257,3 +257,14 @@ describe("hosted static app", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   });
 });
+
+describe("hosted timeout check", () => {
+  it("does not pass when the slow fixture never loads", async () => {
+    await page.route("**/fixtures/slow.html*", (route) => route.abort());
+    await startPreset("quick");
+    await waitForScore();
+    const stored = await page.evaluate(() => localStorage.getItem("axolotl.results.v1"));
+    const result = JSON.parse(stored ?? "null") as BenchmarkResult;
+    expect(result.checks.find((check) => check.id === "reliability-timeout")?.status).toBe("dnf");
+  }, 180000);
+});

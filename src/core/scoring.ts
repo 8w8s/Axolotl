@@ -159,7 +159,8 @@ export function scoreRun(result: BenchmarkResult): {
         if (check.status === "pass") category.passed += 1;
         else if (check.status === "partial") category.partial += 1;
         else category.failed += 1;
-        if (suite === "performance" && baseline && typeof baseline.durationMs === "number" && typeof check.durationMs === "number") {
+        // resources has no in-page timing, its duration is harness wall time
+        if (suite === "performance" && check.id !== "performance-resources" && baseline && typeof baseline.durationMs === "number" && typeof check.durationMs === "number") {
           speedPairs.push({ baselineMs: baseline.durationMs, targetMs: check.durationMs });
         }
       }
