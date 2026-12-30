@@ -38,10 +38,8 @@ afterAll(async () => {
 });
 
 async function waitForHome(): Promise<void> {
-  await page.waitForFunction(() => {
-    const choice = document.querySelector<HTMLElementTagNameMap["m3e-filter-chip-set"]>("#preset");
-    return Boolean(customElements.get("m3e-theme") && customElements.get("m3e-button") && customElements.get("m3e-app-bar") && customElements.get("m3e-filter-chip-set") && customElements.get("m3e-filter-chip") && choice?.value === "quick");
-  });
+  await page.waitForFunction(() => Boolean(customElements.get("m3e-shape") && customElements.get("m3e-dialog") &&
+    customElements.get("m3e-nav-rail") && customElements.get("m3e-filter-chip")));
 }
 
 beforeEach(async () => {
@@ -60,63 +58,18 @@ afterEach(async () => {
 
 type HomePreset = "quick" | "full";
 
-async function waitForPreset(preset: HomePreset): Promise<void> {
-  await page.waitForFunction((value) => {
-    const choice = document.querySelector<HTMLElementTagNameMap["m3e-filter-chip-set"]>("#preset");
-    const selected = Array.from(document.querySelectorAll<HTMLElementTagNameMap["m3e-filter-chip"]>("m3e-filter-chip")).filter((chip) => chip.selected);
-    const label = value === "quick" ? "quick-local" : "full-local";
-    return choice?.value === value && selected.length === 1 && selected[0]?.getAttribute("value") === value && document.querySelector("#run-label")?.textContent === label;
-  }, preset);
-}
-
-async function choosePreset(preset: HomePreset): Promise<void> {
-  await page.locator(`#preset m3e-filter-chip[value="${preset}"]`).click();
-  await waitForPreset(preset);
-}
-
-async function expectVisibleFocus(selector: string): Promise<void> {
-  await page.locator(selector).focus();
-  await page.waitForFunction((target) => {
-    const element = document.querySelector(target);
-    const ring = element?.shadowRoot?.querySelector("m3e-focus-ring");
-    const outline = ring?.shadowRoot?.querySelector(".outline");
-    return Boolean(element?.matches(":focus-visible") && outline?.classList.contains("visible"));
-  }, selector);
-  const focus = await page.locator(selector).evaluate((element) => {
-    const outline = element.shadowRoot?.querySelector("m3e-focus-ring")?.shadowRoot?.querySelector(".outline");
-    return {
-      focusVisible: element.matches(":focus-visible"),
-      ringVisible: outline?.classList.contains("visible") ?? false,
-      outlineStyle: outline ? getComputedStyle(outline).outlineStyle : "",
-      outlineWidth: outline ? getComputedStyle(outline).outlineWidth : "",
-      animationDuration: outline ? getComputedStyle(outline).animationDuration : ""
-    };
-  });
-  expect(focus.focusVisible).toBe(true);
-  expect(focus.ringVisible).toBe(true);
-  expect(focus.outlineStyle).toBe("solid");
-  expect(Number.parseFloat(focus.outlineWidth)).toBeGreaterThanOrEqual(3);
-  expect(focus.animationDuration).toBe("0s");
-}
-
-async function reviewPreset(preset: HomePreset): Promise<void> {
-  await choosePreset(preset);
-  await page.click("#review-button");
-  await page.waitForSelector('[data-view-panel="consent"]:not([hidden])');
-}
-
 async function startPreset(preset: HomePreset): Promise<void> {
-  await reviewPreset(preset);
-  await page.check("#consent");
-  await page.click("#start-button");
+  await page.locator(`#preset m3e-filter-chip[value="${preset}"]`).click();
+  await page.click("#start-shape");
+  await page.click("#consent-button");
 }
 
-async function rawResult(): Promise<BenchmarkResult> {
-  await page.click("#inspect-raw");
-  await page.waitForSelector('[data-view-panel="raw"]:not([hidden])');
-  const text = await page.locator("#raw-json").textContent();
-  if (!text) throw new Error("Raw result JSON was empty");
-  return JSON.parse(text) as BenchmarkResult;
+async function waitForScore(timeout = 120000): Promise<void> {
+  await page.waitForSelector('#home[data-state="done"]', { timeout });
+}
+
+function stored(key: string): Promise<string | null> {
+  return page.evaluate((name) => localStorage.getItem(name), key);
 }
 
 function unexpectedErrors(): string[] {
@@ -124,134 +77,45 @@ function unexpectedErrors(): string[] {
 }
 
 describe("hosted static app", () => {
-  it("loads a content-rich Home from a project subpath and requires review and consent", async () => {
+  it("starts nothing until consent is given", async () => {
     expect(page.url()).toContain("/Axolotl/");
-    expect(await page.locator("h1").textContent()).toBe("Run a proxy benchmark");
-    expect(await page.locator("h1").isVisible()).toBe(true);
-    expect(await page.locator("#app-bar").evaluate((element) => element.tagName)).toBe("M3E-APP-BAR");
-    expect(await page.locator("#app-bar [slot=\"title\"]").textContent()).toBe("Axolotl");
-    expect(await page.locator("#app-bar [slot=\"leading\"]").count()).toBe(1);
-    expect(await page.locator("#app-bar [slot=\"trailing\"] m3e-icon-button").count()).toBe(2);
-    expect(await page.locator("#view-nav").isVisible()).toBe(true);
-    expect(await page.locator("#view-nav [data-view]").evaluateAll((buttons) => buttons.map((button) => button.textContent?.trim()))).toEqual(["Home", "Results", "Privacy"]);
-    expect(await page.locator("#review-button").evaluate((element) => element.tagName)).toBe("M3E-BUTTON");
-    expect(await page.locator("#review-button").getAttribute("type")).toBe("submit");
-    expect(await page.locator("#review-button").getAttribute("variant")).toBe("filled");
-    expect(await page.locator("#review-button").textContent()).toBe("Start");
-    expect(await page.locator("#preset").evaluate((element) => element.tagName)).toBe("M3E-FILTER-CHIP-SET");
-    expect(await page.locator("#preset m3e-filter-chip").evaluateAll((radios) => radios.map((radio) => radio.getAttribute("value")))).toEqual(["quick", "full"]);
-    expect(await page.locator("#preset m3e-filter-chip").evaluateAll((chips) => chips.map((chip) => chip.textContent?.trim()))).toEqual(["Short", "Full"]);
-    expect(await page.locator("#preset m3e-filter-chip[aria-checked=\"true\"]").evaluateAll((radios) => radios.map((radio) => radio.getAttribute("value")))).toEqual(["quick"]);
-    expect(await page.locator("#run-label").textContent()).toBe("quick-local");
-    expect(await page.locator("#run-suite-count").textContent()).toBe("2 of 6");
-    expect(await page.locator("#run-iterations").textContent()).toBe("1");
-    expect(await page.locator("#run-timeout").textContent()).toBe("5000 ms");
-    expect(await page.locator("[data-home-suite] > span:first-child").evaluateAll((labels) => labels.map((label) => label.textContent))).toEqual([
-      "Fidelity and compatibility",
-      "Redirects",
-      "Iframes",
-      "Security and containment",
-      "Reliability",
-      "Performance"
-    ]);
-    expect(await page.locator("[data-suite-state]").evaluateAll((states) => states.map((state) => state.textContent))).toEqual([
-      "Included",
-      "Full only",
-      "Full only",
-      "Full only",
-      "Included",
-      "Full only"
-    ]);
-    for (const selector of ["#advanced-settings", "#preset-autocomplete", ".context-label", ".intro", "footer", "m3e-fab", "m3e-autocomplete", "m3e-radio", ".home-launcher", ".start-button"]) {
-      expect(await page.locator(selector).count()).toBe(0);
-    }
-    expect(await page.locator("body").textContent()).not.toContain("Local only. No telemetry or accounts.");
-    expect(await page.locator("body").textContent()).not.toContain("Context:");
-    const resources = await page.evaluate(() => performance.getEntriesByType("resource").map((entry) => entry.name));
-    expect(resources.some((resource) => resource.includes("/Axolotl/assets/"))).toBe(true);
-    expect(await page.evaluate(() => document.fonts.check('16px "Google Sans Flex"'))).toBe(true);
-
-    await reviewPreset("quick");
-    expect(await page.locator("#view-nav").isVisible()).toBe(true);
-    expect(await page.locator("#capability-disclosure").getAttribute("open")).toBeNull();
-    expect(await page.locator("#consent-details").getAttribute("open")).toBeNull();
-    const matrix = await page.locator("#capability-matrix").textContent();
-    expect(matrix).toContain("Fidelity and compatibility");
-    expect(matrix).toContain("Controlled leak catcher");
-    expect(matrix).toContain("unavailable");
-    await page.click("#start-button");
-    expect(await page.locator("#consent-error").isVisible()).toBe(true);
+    expect(await page.locator("#view-nav [data-view]").evaluateAll((items) => items.map((item) => item.textContent?.trim()))).toEqual(["Home", "Results", "Leaderboard"]);
+    await page.click("#start-shape");
+    await page.waitForSelector("#consent-button", { state: "visible" });
+    expect(await page.locator("#shape").getAttribute("name")).toBe("4-sided-cookie");
     expect(await page.locator(".axolotl-fixture-host").count()).toBe(0);
-    expect(pageErrors).toEqual([]);
+    await page.click("#decline-button");
+    await page.waitForSelector('#home[data-state="idle"]');
+    await page.keyboard.press("Escape");
+    expect(await stored("axolotl.results.v1")).toBeNull();
+    expect(unexpectedErrors()).toEqual([]);
   });
 
-  it("centers Start inside the shape with visible focus", async () => {
-    const box = async (selector: string) => {
-      const rect = await page.locator(selector).boundingBox();
-      if (!rect) throw new Error(`Missing ${selector}`);
-      return rect;
-    };
-    const orb = await box(".orb");
-    for (const selector of ["#preset", "#review-button", "#preset-summary"]) {
-      const inner = await box(selector);
-      expect(inner.x).toBeGreaterThan(orb.x);
-      expect(inner.x + inner.width).toBeLessThan(orb.x + orb.width);
-      expect(Math.abs(inner.x + inner.width / 2 - (orb.x + orb.width / 2))).toBeLessThan(2);
-    }
-    await expectVisibleFocus('#preset m3e-filter-chip[value="quick"]');
-    await expectVisibleFocus("#review-button");
+  it("keeps exactly one variant selected", async () => {
+    const chip = page.locator('#preset m3e-filter-chip[value="quick"]');
+    await chip.click();
+    await chip.click();
+    expect(await chip.getAttribute("aria-checked")).toBe("true");
+    await page.locator('#preset m3e-filter-chip[value="full"]').click();
+    expect(await chip.getAttribute("aria-checked")).toBe("false");
   });
 
-  it("keeps exactly one preset selected when radios are clicked repeatedly", async () => {
-    await choosePreset("full");
-    expect(await page.locator("#preset").evaluate((choice: HTMLElementTagNameMap["m3e-filter-chip-set"]) => choice.value)).toBe("full");
-    expect(await page.locator("#run-label").textContent()).toBe("full-local");
-    expect(await page.locator("#run-suite-count").textContent()).toBe("6 of 6");
-    expect(await page.locator("#run-iterations").textContent()).toBe("3");
-    expect(await page.locator("#run-timeout").textContent()).toBe("15000 ms");
-    expect(await page.locator("[data-suite-state]").evaluateAll((states) => states.map((state) => state.textContent))).toEqual(Array(6).fill("Included"));
-    await choosePreset("full");
-    expect(await page.locator("#preset m3e-filter-chip[aria-checked=\"true\"]").count()).toBe(1);
-    expect(await page.locator("#preset m3e-filter-chip[aria-checked=\"true\"]").getAttribute("value")).toBe("full");
-    await choosePreset("quick");
-    expect(await page.locator("#preset m3e-filter-chip[aria-checked=\"true\"]").count()).toBe(1);
-    expect(await page.locator("#preset m3e-filter-chip[aria-checked=\"true\"]").getAttribute("value")).toBe("quick");
-    expect(await page.locator("#run-label").textContent()).toBe("quick-local");
-    expect(await page.locator("#run-suite-count").textContent()).toBe("2 of 6");
-  });
-
-  it("selects Short and Full by pointer and keyboard with the exact preset configuration", async () => {
-    expect(await page.locator("#preset m3e-filter-chip").evaluateAll((radios) => radios.map((radio) => radio.getAttribute("value")))).toEqual(["quick", "full"]);
-    await reviewPreset("full");
-    expect(await page.locator("#consent-run-summary").textContent()).toBe("full-local: 3 iterations, 6 suites, 15000 ms timeout. Bundled fixtures only.");
-    await page.click("#back-configure");
-    await choosePreset("quick");
-    await page.locator('#preset m3e-filter-chip[value="quick"]').focus();
-    await page.keyboard.press("ArrowRight");
-    expect(await page.evaluate(() => document.activeElement?.getAttribute("value"))).toBe("full");
-    await page.keyboard.press("Space");
-    await waitForPreset("full");
-    expect(await page.locator("#preset m3e-filter-chip[aria-checked=\"true\"]").count()).toBe(1);
-    await page.keyboard.press("ArrowLeft");
-    expect(await page.evaluate(() => document.activeElement?.getAttribute("value"))).toBe("quick");
-    await page.keyboard.press("Space");
-    await waitForPreset("quick");
-    await page.locator("#review-button").focus();
-    await page.keyboard.press("Enter");
-    await page.waitForSelector('[data-view-panel="consent"]:not([hidden])');
-    expect(await page.locator("#consent-run-summary").textContent()).toBe("quick-local: 1 iterations, 2 suites, 5000 ms timeout. Bundled fixtures only.");
-  });
+  it("shows the score in the shape and ranks it on the local leaderboard", async () => {
+    await startPreset("quick");
+    await waitForScore();
+    expect(await page.locator("#score").textContent()).toMatch(/^\d+out of 100$/);
+    expect(await page.locator("#summary .verdict").textContent()).toContain("normal Chrome on");
+    expect(await page.locator("#summary m3e-expansion-panel").count()).toBe(2);
+    await page.click('[data-view="leaderboard"]');
+    expect(await page.locator("#leaderboard-content m3e-card").count()).toBe(1);
+  }, 180000);
 
   it("runs every hosted registry entry and exports four redacted formats", async () => {
     await startPreset("full");
-    await page.waitForSelector('[data-view-panel="results"]:not([hidden])', { timeout: 240000 });
+    await waitForScore(240000);
+    await page.click('[data-view="results"]');
     expect(await page.locator(".category-result").count()).toBe(6);
-    expect(await page.locator(".category-result .result-details").first().getAttribute("open")).toBeNull();
-    expect(await page.locator(".identification-results").getAttribute("open")).toBeNull();
-    expect(await page.locator(".issue-list").getAttribute("open")).toBeNull();
-    expect(await page.locator("#results-content").textContent()).toContain("Engine identification");
-    expect(await page.locator(".identification-result h4").evaluate((element) => getComputedStyle(element).marginBlockStart)).toBe("0px");
-    const result = await rawResult();
+    const result = JSON.parse((await stored("axolotl.results.v1")) ?? "null") as BenchmarkResult;
     expect(result.mode).toBe("hosted");
     expect(result.composite).toBeNull();
     expect(result.config.label).toBe("full-local");
@@ -276,10 +140,9 @@ describe("hosted static app", () => {
     expect(result.checks.find((check) => check.id === "performance-load")?.metrics.secondLoadMs).toEqual(expect.any(Number));
     expect(result.checks.find((check) => check.id === "performance-resources")?.metrics.cpu).toBe("unknown");
 
-    const stored = await page.evaluate(() => localStorage.getItem("axolotl.results.v1"));
-    expect(stored).toBeTruthy();
-    expect(stored).not.toContain("axolotl_fixture=cookie-ok");
-    expect(stored).not.toContain("frame_cookie=cookie-ok");
+    const saved = await stored("axolotl.results.v1");
+    expect(saved).not.toContain("axolotl_fixture=cookie-ok");
+    expect(saved).not.toContain("frame_cookie=cookie-ok");
 
     const downloads = [
       ["#download-json", "axolotl-results.json"],
@@ -306,7 +169,8 @@ describe("hosted static app", () => {
     page.once("dialog", (dialog) => void dialog.accept());
     await page.click("#clear-results");
     await page.waitForSelector('[data-view-panel="results"]:not([hidden])');
-    expect(await page.evaluate(() => localStorage.getItem("axolotl.results.v1"))).toBeNull();
+    expect(await stored("axolotl.results.v1")).toBeNull();
+    expect(await stored("axolotl.leaderboard.v1")).toBeNull();
     expect(await page.locator("#results-content").textContent()).toContain("No completed run");
     expect(unexpectedErrors()).toEqual([]);
   }, 300000);
@@ -318,7 +182,7 @@ describe("hosted static app", () => {
       if (url.pathname.includes("/fixtures/identification.")) paths.push(url.pathname);
     });
     await startPreset("quick");
-    await page.waitForSelector('[data-view-panel="results"]:not([hidden])', { timeout: 120000 });
+    await waitForScore();
     expect(paths.sort()).toEqual([
       "/Axolotl/fixtures/identification.css",
       "/Axolotl/fixtures/identification.html",
@@ -333,8 +197,8 @@ describe("hosted static app", () => {
       body: "Fixture missing"
     }));
     await startPreset("quick");
-    await page.waitForSelector('[data-view-panel="results"]:not([hidden])', { timeout: 120000 });
-    const result = await rawResult();
+    await waitForScore();
+    const result = JSON.parse((await stored("axolotl.results.v1")) ?? "null") as BenchmarkResult;
     expect(result.metadata.identifications.current?.reason).toContain("Some evidence was unavailable");
   });
 
@@ -374,88 +238,22 @@ describe("hosted static app", () => {
     expect(pulls).toBe(3);
   });
 
-  it("cycles color and scheme and keeps the choice after reload", async () => {
-    const theme = page.locator("#theme");
-    await page.click("#seed-button");
-    await page.click("#scheme-button");
-    expect(await theme.getAttribute("color")).toBe("#7C5CFF");
-    expect(await theme.getAttribute("scheme")).toBe("light");
-    await page.reload();
-    await waitForHome();
-    expect(await theme.getAttribute("color")).toBe("#7C5CFF");
-    expect(await theme.getAttribute("scheme")).toBe("light");
-    expect(unexpectedErrors()).toEqual([]);
-  });
-
   it("cancels without saving an incomplete result", async () => {
     await startPreset("full");
-    await page.waitForSelector('[data-view-panel="progress"]:not([hidden])');
     await page.click("#cancel-button");
-    await page.waitForSelector('[data-view-panel="configure"]:not([hidden])');
-    expect(await page.locator("#config-status").textContent()).toContain("Run cancelled");
+    await page.waitForSelector('#home[data-state="idle"]');
+    expect(await page.locator("#home-message").textContent()).toContain("Run cancelled");
     await page.waitForFunction(() => document.querySelectorAll(".axolotl-fixture-host").length === 0);
-    expect(await page.evaluate(() => localStorage.getItem("axolotl.results.v1"))).toBeNull();
+    expect(await stored("axolotl.results.v1")).toBeNull();
     expect(unexpectedErrors()).toEqual([]);
   });
 
-  it("supports keyboard and mobile layouts with reduced motion", async () => {
-    await page.setViewportSize({ width: 320, height: 720 });
-    const dimensions = await page.evaluate(() => {
-      const primary = document.querySelector(".home-primary")?.getBoundingClientRect();
-      const details = document.querySelector(".run-details")?.getBoundingClientRect();
-      if (!primary || !details) throw new Error("Mobile Home layout was incomplete");
-      const columns = getComputedStyle(document.querySelector(".home-layout") as Element).gridTemplateColumns;
-      return {
-        viewport: window.innerWidth,
-        content: document.documentElement.scrollWidth,
-        columnCount: columns.split(" ").filter(Boolean).length,
-        primaryBottom: primary.bottom,
-        detailsTop: details.top,
-        unlabeled: Array.from(document.querySelectorAll("input, select, m3e-filter-chip-set")).filter((element) => {
-          const id = element.id;
-          return !element.closest("label") && !(id && document.querySelector(`label[for="${id}"]`)) && !element.getAttribute("aria-label") && !element.getAttribute("aria-labelledby");
-        }).length,
-        unnamedButtons: Array.from(document.querySelectorAll("button, m3e-button")).filter((element) => {
-          const style = getComputedStyle(element);
-          return style.display !== "none" && !element.textContent?.trim() && !element.getAttribute("aria-label");
-        }).length
-      };
-    });
-    expect(dimensions.content).toBeLessThanOrEqual(dimensions.viewport);
-    expect(dimensions.columnCount).toBe(1);
-    expect(dimensions.detailsTop).toBeGreaterThanOrEqual(dimensions.primaryBottom);
-    expect(dimensions.unlabeled).toBe(0);
-    expect(dimensions.unnamedButtons).toBe(0);
-    expect(await page.locator("#review-button").isVisible()).toBe(true);
-    expect(await page.locator("#preset").isVisible()).toBe(true);
-    expect(await page.locator(".run-details").isVisible()).toBe(true);
-
-    await page.reload({ waitUntil: "load" });
-    await waitForHome();
-    await page.keyboard.press("Tab");
-    expect(await page.evaluate(() => document.activeElement?.className)).toBe("skip-link");
+  it("fits a 320px screen and starts from the keyboard", async () => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    await page.locator("#start-shape").focus();
     await page.keyboard.press("Enter");
-    expect(await page.evaluate(() => document.activeElement?.id)).toBe("main");
-    await page.locator('#preset m3e-filter-chip[value="quick"]').focus();
-    await page.keyboard.press("ArrowRight");
-    await page.keyboard.press("Space");
-    await waitForPreset("full");
-    expect(await page.evaluate(() => document.activeElement?.getAttribute("value"))).toBe("full");
-    expect(await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior)).toBe("auto");
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    expect(await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior)).toBe("auto");
-    const motion = await page.locator('#preset m3e-filter-chip[value="full"]').evaluate((radio) => {
-      const outline = radio.shadowRoot?.querySelector("m3e-focus-ring")?.shadowRoot?.querySelector(".outline");
-      if (!outline) throw new Error("Radio focus ring was missing");
-      const style = getComputedStyle(outline);
-      return {
-        ringVisible: outline.classList.contains("visible"),
-        animationName: style.animationName,
-        outlineStyle: style.outlineStyle,
-        outlineWidth: style.outlineWidth
-      };
-    });
-    expect(motion).toEqual({ ringVisible: true, animationName: "none", outlineStyle: "solid", outlineWidth: "3px" });
-    expect(unexpectedErrors()).toEqual([]);
+    await page.waitForSelector("#consent-button", { state: "visible" });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   });
 });

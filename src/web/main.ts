@@ -1,36 +1,31 @@
 import "@m3e/web/theme";
-import "@m3e/web/app-bar";
 import "@m3e/web/button";
-import "@m3e/web/chips";
-import "@m3e/web/progress-indicator";
 import "@m3e/web/card";
-import "@m3e/web/checkbox";
+import "@m3e/web/chips";
+import "@m3e/web/dialog";
 import "@m3e/web/expansion-panel";
-import "@m3e/web/icon-button";
-import "@m3e/web/loading-indicator";
-import "@m3e/web/nav-bar";
+import "@m3e/web/nav-rail";
 import "@m3e/web/shape";
-import { initLook } from "./look.js";
 import "./styles.css";
 import { ConfigError, DEFAULT_CONFIG, parseConfig } from "../core/config.js";
 import { createReports } from "../core/reports.js";
 import type { ReportFiles } from "../core/reports.js";
-import { CHECK_DEFINITIONS, suiteLabels } from "../core/registry.js";
+import { definitionById, suiteLabels } from "../core/registry.js";
 import { RunnerCancelledError, runBenchmark } from "../core/runner.js";
 import { securityGate } from "../core/scoring.js";
 import { SUITES } from "../core/types.js";
 import type {
   AxolotlConfig,
   BenchmarkResult,
-  CapabilityLevel,
-  CheckDefinition,
   RunnerEvent,
   SuiteId
 } from "../core/types.js";
 import { HostedRuntime } from "./runtime.js";
 import { clearStoredResult, loadStoredResult, saveStoredResult } from "./storage.js";
+import { addScore, clearScores, describeBrowser, loadScores, overallScore, verdict } from "./summary.js";
 
-type ViewName = "configure" | "consent" | "progress" | "results" | "raw" | "privacy";
+type ViewName = "home" | "results" | "leaderboard";
+type HomeState = "idle" | "consent" | "running" | "done";
 type PresetName = "quick" | "full";
 
 interface Preset {
@@ -38,8 +33,6 @@ interface Preset {
   suites: SuiteId[];
   iterations: number;
   timeoutMs: number;
-  summary: string;
-  shape: "12-sided-cookie" | "soft-burst";
 }
 
 const PRESETS: Record<PresetName, Preset> = {
@@ -47,22 +40,18 @@ const PRESETS: Record<PresetName, Preset> = {
     label: "quick-local",
     suites: ["fidelity", "reliability"],
     iterations: 1,
-    timeoutMs: 5000,
-    summary: "2 suites, 1 iteration",
-    shape: "12-sided-cookie"
+    timeoutMs: 5000
   },
   full: {
     label: "full-local",
     suites: [...SUITES],
     iterations: 3,
-    timeoutMs: 15000,
-    summary: "6 suites, 3 iterations",
-    shape: "soft-burst"
+    timeoutMs: 15000
   }
 };
 
 const COMMIT = String(import.meta.env.VITE_AXOLOTL_REPOSITORY_COMMIT ?? "unknown");
-const VIEW_NAMES = new Set<ViewName>(["configure", "consent", "progress", "results", "raw", "privacy"]);
+const SUITE_SHAPES = ["soft-burst", "flower", "4-sided-cookie", "gem", "sunny", "puffy"] as const;
 
 function byId(id: string): HTMLElement {
   const element = document.getElementById(id);
@@ -70,14 +59,8 @@ function byId(id: string): HTMLElement {
   return element;
 }
 
-function consentBox(): HTMLElementTagNameMap["m3e-checkbox"] {
-  return byId("consent") as HTMLElementTagNameMap["m3e-checkbox"];
-}
-
-function presetGroup(id: string): HTMLElementTagNameMap["m3e-filter-chip-set"] {
-  const element = byId(id);
-  if (element.tagName !== "M3E-FILTER-CHIP-SET") throw new Error("Not a chip set: " + id);
-  return element as HTMLElementTagNameMap["m3e-filter-chip-set"];
+function presetGroup(): HTMLElementTagNameMap["m3e-filter-chip-set"] {
+  return byId("preset") as HTMLElementTagNameMap["m3e-filter-chip-set"];
 }
 
 function node(tag: string, className = "", text = ""): HTMLElement {
@@ -91,80 +74,53 @@ function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-function setDisabled(id: string, disabled: boolean): void {
-  byId(id).toggleAttribute("disabled", disabled);
-}
-
-function setVisible(id: string, visible: boolean): void {
-  byId(id).hidden = !visible;
+function setShape(name: string): void {
+  byId("shape").setAttribute("name", name);
 }
 
 function showMessage(id: string, message: string): void {
-  const element = byId(id);
-  element.textContent = message;
-  element.hidden = !message;
+  byId(id).textContent = message;
 }
 
-function clearMessages(): void {
-  showMessage("config-error", "");
-  showMessage("config-status", "");
-  showMessage("consent-error", "");
-}
-
-let currentView: ViewName = "configure";
-let running = false;
+let currentView: ViewName = "home";
+let homeState: HomeState = "idle";
 let pendingConfig: AxolotlConfig | null = null;
 let activeController: AbortController | null = null;
 let currentResult: BenchmarkResult | null = loadStoredResult();
 let storageWarning = "";
+let lastPreset: PresetName = "quick";
 
 function updateNav(): void {
-  const buttons = document.querySelectorAll<HTMLElement>("[data-view]");
-  for (const button of buttons) {
-    const target = button.dataset.view;
-    const selected = target === currentView || (currentView === "consent" && target === "configure");
-    if (selected) button.setAttribute("aria-current", "page");
-    else button.removeAttribute("aria-current");
-    button.toggleAttribute("selected", selected);
-    button.toggleAttribute("disabled", running);
+  const locked = homeState === "consent" || homeState === "running";
+  for (const item of document.querySelectorAll<HTMLElement>("[data-view]")) {
+    const selected = item.dataset.view === currentView;
+    if (selected) item.setAttribute("aria-current", "page");
+    else item.removeAttribute("aria-current");
+    item.toggleAttribute("selected", selected);
+    item.toggleAttribute("disabled", locked);
   }
 }
 
-function showView(view: ViewName, focus = true): void {
+function showView(view: ViewName): void {
   currentView = view;
   for (const panel of document.querySelectorAll<HTMLElement>("[data-view-panel]")) {
     panel.hidden = panel.dataset.viewPanel !== view;
   }
-  byId("main").classList.toggle("home-main", view === "configure");
   updateNav();
-  if (focus) byId("main").focus({ preventScroll: true });
 }
 
-function applyPreset(name: PresetName): void {
-  const preset = PRESETS[name];
-  byId("preset-summary").textContent = preset.summary;
-  byId("orb-shape").setAttribute("name", preset.shape);
-  byId("run-label").textContent = preset.label;
-  byId("run-suite-count").textContent = `${preset.suites.length} of ${SUITES.length}`;
-  byId("run-iterations").textContent = String(preset.iterations);
-  byId("run-timeout").textContent = `${preset.timeoutMs} ms`;
-  for (const item of document.querySelectorAll<HTMLElement>("[data-home-suite]")) {
-    const included = preset.suites.includes(item.dataset.homeSuite as SuiteId);
-    item.toggleAttribute("data-included", included);
-    const state = item.querySelector<HTMLElement>("[data-suite-state]");
-    if (state) state.textContent = included ? "Included" : "Full only";
-  }
-  clearMessages();
-}
-
-function selectedPreset(): PresetName {
-  const value = presetGroup("preset").value;
-  if (value === "quick" || value === "full") return value;
-  throw new ConfigError("Choose Short or Full.");
+function setHome(state: HomeState): void {
+  homeState = state;
+  byId("home").dataset.state = state;
+  byId("home").classList.remove("measuring");
+  if (state === "idle") setShape("12-sided-cookie");
+  if (state === "consent") setShape("4-sided-cookie");
+  if (state === "done") setShape("9-sided-cookie");
+  updateNav();
 }
 
 function readConfig(): AxolotlConfig {
-  const preset = PRESETS[selectedPreset()];
+  const preset = PRESETS[lastPreset];
   const config = parseConfig({
     ...DEFAULT_CONFIG,
     label: preset.label,
@@ -186,46 +142,17 @@ function readConfig(): AxolotlConfig {
   return config;
 }
 
-function definitionLevel(definition: CheckDefinition): CapabilityLevel {
-  return definition.modes.includes("hosted") ? definition.hostedLevel : "unavailable";
-}
-
-function suiteLevel(definitions: CheckDefinition[]): CapabilityLevel {
-  const levels = definitions.map(definitionLevel);
-  if (levels.length > 0 && levels.every((level) => level === "available")) return "available";
-  if (levels.length > 0 && levels.every((level) => level === "unavailable")) return "unavailable";
-  return "limited";
-}
-
 function statusBadge(value: string): HTMLElement {
-  const slug = value.toLowerCase().replace(/[^a-z0-9]+/g, "-");
-  return node("span", `status-badge status-${slug}`, value);
+  return node("span", "status-badge", value);
 }
 
-function renderCapabilities(config: AxolotlConfig): void {
-  const container = byId("capability-matrix");
-  container.replaceChildren();
-  for (const suite of SUITES) {
-    const definitions = CHECK_DEFINITIONS.filter((definition) => definition.suite === suite && definition.scope === "fixture");
-    const section = node("section", "capability-suite");
-    const heading = node("div", "capability-heading");
-    heading.append(node("h3", "", suiteLabels()[suite]), statusBadge(suiteLevel(definitions)));
-    section.appendChild(heading);
-    section.appendChild(node("p", "capability-selection", config.suites.includes(suite) ? "Selected for this run" : "Not selected for this run"));
-    const details = panel(`Show ${definitions.length} checks`, "capability-details");
-    const list = node("ul", "capability-list");
-    for (const definition of definitions) {
-      const item = node("li");
-      const line = node("div", "capability-check");
-      line.append(node("strong", "", definition.title), statusBadge(definitionLevel(definition)));
-      item.appendChild(line);
-      item.appendChild(node("p", "", definition.hostedReason));
-      list.appendChild(item);
-    }
-    details.appendChild(list);
-    section.appendChild(details);
-    container.appendChild(section);
-  }
+function panel(title: string, className = ""): HTMLElement {
+  const element = node("m3e-expansion-panel", className);
+  const header = node("span", "row");
+  header.slot = "header";
+  header.appendChild(node("span", "", title));
+  element.appendChild(header);
+  return element;
 }
 
 function formatNumber(value: number | "unknown" | undefined): string {
@@ -239,44 +166,12 @@ function appendMetric(list: HTMLElement, label: string, value: string): void {
   list.appendChild(wrapper);
 }
 
-function panel(title: string, className: string): HTMLElement {
-  const element = node("m3e-expansion-panel", className);
-  const header = node("span", "", title);
-  header.slot = "header";
-  element.appendChild(header);
-  return element;
-}
-
-function scoreRing(score: number | null): HTMLElement {
-  const wrapper = node("div", "score-ring");
-  wrapper.setAttribute("role", "img");
-  wrapper.setAttribute("aria-label", score === null ? "Score unknown" : `Score ${formatNumber(score)} of 100`);
-  const ring = node("m3e-circular-progress-indicator");
-  ring.setAttribute("aria-hidden", "true");
-  ring.setAttribute("variant", "wavy");
-  ring.setAttribute("max", "100");
-  ring.setAttribute("value", String(score ?? 0));
-  wrapper.append(ring, node("span", "", score === null ? "?" : String(Math.round(score))));
-  return wrapper;
-}
-
-function actionButton(label: string, action: () => void): HTMLElement {
-  const button = node("m3e-button", "", label);
-  button.setAttribute("variant", "filled");
-  button.setAttribute("size", "medium");
-  button.addEventListener("click", action);
-  return button;
-}
-
 function renderResults(): void {
   const container = byId("results-content");
   container.replaceChildren();
-  setVisible("inspect-raw", currentResult !== null);
+  byId("export-actions").hidden = currentResult === null;
   if (!currentResult) {
-    const empty = node("div", "empty-state");
-    empty.append(node("h3", "", "No completed run"), node("p", "", "Configure and start a benchmark to see category results."));
-    empty.appendChild(actionButton("Configure a run", () => showView("configure")));
-    container.appendChild(empty);
+    container.appendChild(node("p", "muted", "No completed run yet. Start one from Home."));
     return;
   }
   const result = currentResult;
@@ -291,15 +186,12 @@ function renderResults(): void {
     summary.appendChild(gateLine);
   }
   if (storageWarning) summary.appendChild(node("p", "form-error", storageWarning));
-  const scoringCopy = result.composite === null
-    ? "No composite score or overall winner. Unknown results are excluded."
-    : "Composite inputs are included. No overall winner is produced.";
-  summary.appendChild(node("p", "", scoringCopy));
+  summary.appendChild(node("p", "muted", "The score on Home is the average of the suite scores. Unknown results are excluded."));
   container.appendChild(summary);
 
   const identifications = Object.entries(result.metadata.identifications ?? {});
   if (identifications.length > 0) {
-    const identificationSection = panel("Engine identification", "identification-results");
+    const identificationSection = panel("Engine identification");
     identificationSection.appendChild(node(
       "p",
       "",
@@ -317,7 +209,7 @@ function renderResults(): void {
         `Confidence: ${Math.round(identification.confidence * 100)}/100. ${identification.reason}`
       ));
       if (identification.candidates.length > 0) {
-        const details = panel("Supporting signals", "capability-details");
+        const details = panel("Supporting signals");
         const list = node("ul", "capability-list");
         for (const candidate of identification.candidates) {
           const item = node("li");
@@ -345,13 +237,14 @@ function renderResults(): void {
     body.slot = "content";
     const heading = node("div", "category-heading");
     heading.append(node("h3", "", suiteLabels()[category.suite]), statusBadge(category.gate));
-    body.append(heading, scoreRing(category.score));
+    body.appendChild(heading);
     const metrics = node("dl", "score-grid score-grid-primary");
+    appendMetric(metrics, "Score", category.score === null ? "unknown" : `${formatNumber(category.score)}/100`);
     appendMetric(metrics, "Pass", String(category.passed));
     appendMetric(metrics, "Fail", String(category.failed));
     appendMetric(metrics, "Unknown", String(category.unknown));
     body.appendChild(metrics);
-    const details = panel("More detail", "result-details");
+    const details = panel("More detail");
     const extraMetrics = node("dl", "score-grid");
     appendMetric(extraMetrics, "Partial", String(category.partial));
     appendMetric(extraMetrics, "Excluded", String(category.excluded));
@@ -366,7 +259,7 @@ function renderResults(): void {
   container.appendChild(categories);
 
   const issues = result.checks.filter((check) => check.status !== "pass");
-  const issueSection = panel(`Issues and unknowns (${issues.length})`, "issue-list");
+  const issueSection = panel(`Issues and unknowns (${issues.length})`);
   if (issues.length === 0) {
     issueSection.appendChild(node("p", "", "No failed, challenged, partial, or unknown checks."));
   } else {
@@ -384,63 +277,111 @@ function renderResults(): void {
   container.appendChild(issueSection);
 }
 
-function renderRaw(): void {
-  const hasResult = currentResult !== null;
-  setVisible("raw-empty", !hasResult);
-  setVisible("export-actions", hasResult);
-  byId("raw-json").textContent = currentResult ? createReports(currentResult)["results.json"] : "";
-  if (!hasResult) showMessage("export-status", "");
+function renderScore(result: BenchmarkResult): void {
+  const score = overallScore(result);
+  byId("score").replaceChildren(node("strong", "", score === null ? "?" : String(score)), node("span", "", "out of 100"));
+  const summary = byId("summary");
+  summary.replaceChildren(node("p", "verdict", verdict(describeBrowser(navigator), result.metadata.identifications?.current)));
+  if (storageWarning) summary.appendChild(node("p", "", storageWarning));
+  for (const category of result.categories) {
+    if (category.total === 0) continue;
+    const section = panel(suiteLabels()[category.suite]);
+    section.querySelector('[slot="header"]')?.appendChild(node("strong", "", category.score === null ? "?" : String(Math.round(category.score))));
+    const list = node("ul", "checks");
+    // One row per check: the worst iteration wins, so a flaky pass is not hidden.
+    const rows = new Map<string, { title: string; status: string }>();
+    for (const check of result.checks.filter((entry) => entry.suite === category.suite)) {
+      if (!rows.has(check.id) || check.status !== "pass") rows.set(check.id, check);
+    }
+    for (const check of rows.values()) {
+      const row = node("li", "row");
+      row.append(node("span", "", check.title), statusBadge(check.status));
+      list.appendChild(row);
+    }
+    section.appendChild(list);
+    summary.appendChild(section);
+  }
+  const again = node("m3e-button", "", "Run again");
+  again.setAttribute("variant", "tonal");
+  again.addEventListener("click", () => setHome("idle"));
+  summary.appendChild(again);
 }
 
-function reviewConfig(): void {
-  if (running) return;
+function renderLeaderboard(): void {
+  const container = byId("leaderboard-content");
+  container.replaceChildren();
+  const scores = loadScores();
+  if (scores.length === 0) {
+    container.appendChild(node("p", "muted", "No scores yet. Finish a run to get on the board."));
+    return;
+  }
+  // Short and Full cover different suites, so they rank separately.
+  for (const [preset, title] of [["quick", "Short"], ["full", "Full"]] as const) {
+    const entries = scores.filter((entry) => entry.preset === preset);
+    if (entries.length === 0) continue;
+    container.appendChild(node("h3", "", title));
+    entries.forEach((entry, index) => {
+      const card = node("m3e-card", "leader");
+      card.setAttribute("variant", "filled");
+      const row = node("div", "row");
+      row.slot = "content";
+      const who = node("div");
+      who.append(node("div", "", `${index + 1}. ${entry.browser}`), node("div", "muted", new Date(entry.at).toLocaleString()));
+      row.append(who, node("strong", "", String(entry.score)));
+      card.appendChild(row);
+      container.appendChild(card);
+    });
+  }
+}
+
+function askConsent(): void {
+  if (homeState !== "idle") return;
   try {
     pendingConfig = readConfig();
-    clearMessages();
-    renderCapabilities(pendingConfig);
-    byId("consent-run-summary").textContent = `${pendingConfig.label}: ${pendingConfig.iterations} iterations, ${pendingConfig.suites.length} suites, ${pendingConfig.timeoutMs} ms timeout. Bundled fixtures only.`;
-    consentBox().checked = false;
-    showView("consent");
   } catch (error) {
-    showMessage("config-error", errorText(error));
-    showMessage("config-status", "");
+    showMessage("home-message", errorText(error));
+    return;
   }
+  showMessage("home-message", "");
+  byId("consent-run").textContent = lastPreset === "quick" ? "Short" : "Full";
+  setHome("consent");
+  // Let the shape finish morphing before the popup covers it.
+  const delay = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 500;
+  setTimeout(() => void dialog().show(), delay);
+}
+
+function dialog(): HTMLElementTagNameMap["m3e-dialog"] {
+  return byId("consent-dialog") as HTMLElementTagNameMap["m3e-dialog"];
 }
 
 function progressEvent(event: RunnerEvent, config: AxolotlConfig, progress: { total: number; completed: number }): void {
   if (event.type === "planned") {
     progress.total = event.checkIds.length * config.iterations;
-    byId("run-progress").setAttribute("max", String(Math.max(1, progress.total)));
-    byId("progress-count").textContent = `Planned ${progress.total} checks`;
   } else if (event.type === "check-start") {
-    // Freeze host animations while timing is measured.
-    const timing = event.checkId.startsWith("performance-");
-    byId("main").classList.toggle("measuring", timing);
-    byId("run-progress").setAttribute("variant", timing ? "flat" : "wavy");
-    byId("current-check").textContent = `Iteration ${event.iteration}: ${event.checkId}`;
+    const suite = definitionById(event.checkId).suite;
+    // Keep host animation out of timing checks.
+    byId("home").classList.toggle("measuring", suite === "performance");
+    setShape(SUITE_SHAPES[SUITES.indexOf(suite)] ?? "soft-burst");
+    showMessage("current-check", suiteLabels()[suite]);
   } else if (event.type === "check-end") {
     progress.completed += 1;
-    byId("run-progress").setAttribute("value", String(progress.completed));
-    byId("progress-count").textContent = `${progress.completed} of ${progress.total} checks completed`;
-    byId("current-check").textContent = `${event.result.title}: ${event.result.status}`;
+    showMessage("run-percent", `${Math.round(progress.completed / Math.max(1, progress.total) * 100)}%`);
   }
 }
 
 async function startRun(config: AxolotlConfig): Promise<void> {
-  if (running) return;
-  running = true;
+  if (homeState === "running") return;
   storageWarning = "";
+  const preset = lastPreset;
   const controller = new AbortController();
   activeController = controller;
   const runtime = new HostedRuntime(config, document.baseURI, COMMIT);
   const progress = { total: 0, completed: 0 };
-  byId("run-progress").setAttribute("value", "0");
-  byId("progress-count").textContent = "Preparing run";
-  byId("current-check").textContent = "";
-  setDisabled("cancel-button", false);
-  byId("cancel-button").textContent = "Cancel run";
-  showMessage("export-status", "");
-  showView("progress");
+  showMessage("run-percent", "0%");
+  showMessage("current-check", "Preparing");
+  byId("cancel-button").removeAttribute("disabled");
+  setHome("running");
+  setShape("soft-burst");
   try {
     const result = await runBenchmark(config, runtime, {
       signal: controller.signal,
@@ -450,27 +391,25 @@ async function startRun(config: AxolotlConfig): Promise<void> {
     currentResult = result;
     try {
       saveStoredResult(result);
+      const score = overallScore(result);
+      if (score !== null) {
+        const { browser, os } = describeBrowser(navigator);
+        addScore({ score, preset, browser: `${browser} on ${os}`, at: result.finishedAt });
+      }
     } catch (error) {
-      storageWarning = `The run completed but browser storage failed: ${errorText(error)}. Export the result before leaving this page.`;
+      storageWarning = `Browser storage failed: ${errorText(error)}. Export the result before leaving.`;
     }
     renderResults();
-    renderRaw();
-    showView("results");
+    renderScore(result);
+    setHome("done");
   } catch (error) {
-    if (error instanceof RunnerCancelledError || controller.signal.aborted) {
-      showMessage("config-error", "");
-      showMessage("config-status", "Run cancelled. Incomplete results were not saved.");
-    } else {
-      showMessage("config-status", "");
-      showMessage("config-error", `Run could not complete: ${errorText(error)}`);
-    }
-    showView("configure");
+    showMessage("home-message", error instanceof RunnerCancelledError || controller.signal.aborted
+      ? "Run cancelled. Nothing was saved."
+      : `Run could not complete: ${errorText(error)}`);
+    setHome("idle");
   } finally {
     await runtime.close();
-    running = false;
     activeController = null;
-    setDisabled("cancel-button", false);
-    updateNav();
   }
 }
 
@@ -493,65 +432,44 @@ function downloadReport(key: keyof ReportFiles, filename: string, type: string):
 
 function clearResults(): void {
   if (!currentResult) return;
-  if (!window.confirm("Clear the completed Axolotl result from this browser?")) return;
+  if (!window.confirm("Clear the result and leaderboard stored in this browser?")) return;
   try {
     clearStoredResult();
+    clearScores();
     currentResult = null;
     storageWarning = "";
     renderResults();
-    renderRaw();
-    showView("results");
+    if (homeState === "done") setHome("idle");
   } catch (error) {
     showMessage("export-status", `Could not clear browser storage: ${errorText(error)}`);
   }
 }
 
-byId("config-form").addEventListener("submit", (event) => {
-  event.preventDefault();
-  reviewConfig();
+byId("start-shape").addEventListener("click", askConsent);
+byId("decline-button").addEventListener("click", () => dialog().hide());
+byId("consent-button").addEventListener("click", () => {
+  if (homeState !== "consent" || !pendingConfig) return;
+  void startRun(pendingConfig);
+  dialog().hide();
+});
+dialog().addEventListener("closed", () => {
+  if (homeState === "consent") setHome("idle");
 });
 
-const presetChoice = presetGroup("preset");
-let lastPreset: PresetName = "quick";
-presetChoice.addEventListener("change", () => {
-  const value = presetChoice.value;
+presetGroup().addEventListener("change", () => {
+  const value = presetGroup().value;
   if (value === "quick" || value === "full") {
     lastPreset = value;
-    applyPreset(value);
     return;
   }
   // Filter chips can be toggled off; a run always needs a variant.
-  const chip = presetChoice.querySelector<HTMLElementTagNameMap["m3e-filter-chip"]>(`[value="${lastPreset}"]`);
+  const chip = presetGroup().querySelector<HTMLElementTagNameMap["m3e-filter-chip"]>(`[value="${lastPreset}"]`);
   if (chip) chip.selected = true;
 });
 
-byId("back-configure").addEventListener("click", () => showView("configure"));
-byId("privacy-back").addEventListener("click", () => showView("configure"));
-byId("inspect-raw").addEventListener("click", () => {
-  renderRaw();
-  showView("raw");
-});
-byId("raw-back-results").addEventListener("click", () => {
-  renderResults();
-  showView("results");
-});
-byId("start-button").addEventListener("click", () => {
-  if (!pendingConfig) {
-    showView("configure");
-    return;
-  }
-  if (!consentBox().checked) {
-    showMessage("consent-error", "Consent is required before the benchmark can start.");
-    return;
-  }
-  showMessage("consent-error", "");
-  void startRun(pendingConfig);
-});
 byId("cancel-button").addEventListener("click", () => {
   if (!activeController) return;
-  setDisabled("cancel-button", true);
-  byId("cancel-button").textContent = "Cancelling";
-  byId("progress-count").textContent = "Cancelling run";
+  byId("cancel-button").setAttribute("disabled", "");
   activeController.abort();
 });
 byId("clear-results").addEventListener("click", clearResults);
@@ -566,19 +484,14 @@ for (const download of downloads) {
   byId(download.id).addEventListener("click", () => downloadReport(download.key, download.filename, download.type));
 }
 
-for (const button of document.querySelectorAll<HTMLElement>("[data-view]")) {
-  button.addEventListener("click", () => {
-    if (running) return;
-    const value = button.dataset.view as ViewName | undefined;
-    if (!value || !VIEW_NAMES.has(value) || value === "consent" || value === "progress") return;
-    if (value === "results") renderResults();
-    if (value === "raw") renderRaw();
-    showView(value);
+for (const item of document.querySelectorAll<HTMLElement>("[data-view]")) {
+  item.addEventListener("click", () => {
+    if (homeState === "consent" || homeState === "running") return;
+    const view = item.dataset.view as ViewName;
+    if (view === "results") renderResults();
+    if (view === "leaderboard") renderLeaderboard();
+    showView(view);
   });
 }
 
-initLook(byId("theme"), byId("seed-button"), byId("scheme-button"));
-applyPreset("quick");
 renderResults();
-renderRaw();
-showView("configure", false);
