@@ -118,9 +118,6 @@ setInterval(() => {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   idleStep += 1;
   setShape(IDLE_SHAPES[idleStep % IDLE_SHAPES.length]!);
-  document.querySelectorAll(".echo").forEach((echo, index) => {
-    echo.setAttribute("name", IDLE_SHAPES[(idleStep + index + 1) % IDLE_SHAPES.length]!);
-  });
 }, 2600);
 
 function setHome(state: HomeState): void {
@@ -275,7 +272,7 @@ function renderResults(): void {
   container.appendChild(categories);
 
   const issues = result.checks.filter((check) => check.status !== "pass");
-  const issueSection = panel(`Issues and unknowns (${issues.length})`);
+  const issueSection = panel(`Issues (${issues.length})`);
   if (issues.length === 0) {
     issueSection.appendChild(node("p", "", "No failed, challenged, partial, or unknown checks."));
   } else {
@@ -351,8 +348,13 @@ function renderLeaderboard(): void {
       const row = node("div", "row");
       row.slot = "content";
       const who = node("div");
-      who.append(node("div", "", `${index + 1}. ${entry.browser}`), node("div", "muted", new Date(entry.at).toLocaleString()));
-      row.append(who, node("strong", "", String(entry.score)));
+      who.className = "who";
+      who.append(node("div", "", entry.browser), node("div", "muted", new Date(entry.at).toLocaleDateString(undefined, { dateStyle: "medium" })));
+      const rank = node("div", "rank");
+      const badge = node("m3e-shape");
+      badge.setAttribute("name", index === 0 ? "sunny" : "9-sided-cookie");
+      rank.append(badge, node("span", "", String(index + 1)));
+      row.append(rank, who, node("strong", "", String(entry.score)));
       card.appendChild(row);
       container.appendChild(card);
     });

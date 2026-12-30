@@ -92,7 +92,7 @@ main > section {
 .stage {
   display: grid;
   place-items: center;
-  width: min(520px, 100%, 64dvh);
+  width: min(520px, 100%, 62dvh);
   aspect-ratio: 1;
   container-type: inline-size;
   overflow: clip; /* rotating boxes would widen the page */
@@ -103,60 +103,11 @@ main > section {
 }
 
 #shape {
-  --m3e-shape-size: 68cqi;
-  --m3e-shape-container-color: var(--md-sys-color-surface-container-highest);
+  --m3e-shape-size: 90cqi;
+  --m3e-shape-container-color: var(--md-sys-color-primary);
   animation: spin 40s linear infinite;
   --m3e-shape-transition: 800ms cubic-bezier(0.34, 1.3, 0.5, 1);
   transition: scale 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-/* two bigger, dimmer shapes behind for depth */
-.echo {
-  --m3e-shape-transition: 1200ms cubic-bezier(0.34, 1.3, 0.5, 1);
-  pointer-events: none;
-}
-
-.echo.inner {
-  --m3e-shape-size: 81cqi;
-  --m3e-shape-container-color: var(--md-sys-color-surface-container);
-  animation: spin 55s linear infinite reverse, breathe 5s ease-in-out infinite alternate;
-}
-
-.echo.outer {
-  --m3e-shape-size: 90cqi;
-  --m3e-shape-container-color: var(--md-sys-color-surface-container-low);
-  animation: spin 80s linear infinite, breathe 7s ease-in-out infinite alternate-reverse;
-}
-
-#home:is([data-state="running"], [data-state="consent"]) #shape {
-  animation-duration: 9s;
-}
-
-/* no host animation while timing checks run */
-#home.measuring m3e-shape {
-  animation-play-state: paused;
-}
-
-#home[data-state="done"] .stage {
-  animation: pop 0.9s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-main > section,
-#results-content > *,
-#leaderboard-content > * {
-  animation: enter 0.5s cubic-bezier(0.34, 1.3, 0.5, 1) backwards;
-}
-
-:is(#results-content, #leaderboard-content) > :nth-child(2) {
-  animation-delay: 60ms;
-}
-
-:is(#results-content, #leaderboard-content) > :nth-child(3) {
-  animation-delay: 120ms;
-}
-
-:is(#results-content, #leaderboard-content) > :nth-child(n + 4) {
-  animation-delay: 180ms;
 }
 
 #home[data-state="idle"] .stage:has(button:hover) #shape {
@@ -173,8 +124,8 @@ main > section,
 
 #start-shape {
   position: relative;
-  width: 56cqi;
-  height: 56cqi;
+  width: 72cqi;
+  height: 72cqi;
   border: 0;
   border-radius: 50%;
   background: none;
@@ -187,8 +138,8 @@ main > section,
 }
 
 .play {
-  width: 22cqi;
-  height: 22cqi;
+  width: 30cqi;
+  height: 30cqi;
   fill: currentColor;
 }
 
@@ -196,12 +147,12 @@ main > section,
   position: relative;
   display: grid;
   justify-items: center;
-  max-width: 56cqi;
+  max-width: 68cqi;
   text-align: center;
 }
 
 .stage-text strong {
-  font-size: 18cqi;
+  font-size: 26cqi;
   font-weight: 800;
   line-height: 1;
   letter-spacing: -0.04em;
@@ -317,6 +268,234 @@ m3e-card {
   overflow-wrap: anywhere;
 }
 
+/* Home: one high-contrast hero shape, everything on it uses on-primary */
+#start-shape,
+.stage-text,
+.stage-text span {
+  color: var(--md-sys-color-on-primary);
+}
+
+#start-shape:focus-visible {
+  outline-color: var(--md-sys-color-on-primary);
+}
+
+#preset {
+  --m3e-chip-container-height: 48px;
+  --m3e-chip-container-shape: 999px;
+  --m3e-chip-label-text-font-size: 1rem;
+  --m3e-chip-padding-start: 28px;
+  --m3e-chip-padding-end: 28px;
+}
+
+#view-nav {
+  --m3e-nav-rail-top-space: max(16px, calc(50dvh - 120px));
+  background: var(--md-sys-color-surface-container-low);
+}
+
+/* containers and type */
+main h2 {
+  margin: 0 0 4px;
+  font-size: 2rem;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+
+main h3 {
+  margin: 24px 0 8px;
+  font-size: 1.1rem;
+  font-weight: 650;
+}
+
+main h4 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+m3e-expansion-panel {
+  --m3e-expansion-panel-container-color: var(--md-sys-color-surface-container);
+  --m3e-expansion-panel-shape: 20px;
+  --m3e-expansion-panel-open-shape: 20px;
+  --m3e-expansion-panel-elevation: none;
+  --m3e-expansion-panel-open-elevation: none;
+}
+
+#consent-dialog m3e-expansion-panel {
+  --m3e-expansion-panel-container-color: var(--md-sys-color-surface-container-highest);
+}
+
+m3e-card {
+  --m3e-card-container-color: var(--md-sys-color-surface-container);
+  --m3e-card-shape: 24px;
+}
+
+m3e-card m3e-expansion-panel {
+  --m3e-expansion-panel-container-color: var(--md-sys-color-surface-container-high);
+  --m3e-expansion-panel-shape: 16px;
+  --m3e-expansion-panel-open-shape: 16px;
+}
+
+#summary .row strong {
+  font-size: 1.35rem;
+  font-weight: 750;
+}
+
+.checks {
+  gap: 0;
+}
+
+.checks li {
+  min-height: 44px;
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.category-heading,
+.issue-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.category-heading h3 {
+  margin: 0;
+}
+
+.score-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.score-grid dt {
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 0.75rem;
+}
+
+.score-grid-primary > :first-child {
+  grid-column: 1 / -1;
+}
+
+.score-grid-primary > :first-child dt {
+  position: absolute;
+  clip-path: inset(50%);
+}
+
+.score-grid-primary > :first-child dd {
+  font-size: 2.75rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+#results-content ul {
+  padding: 0;
+  list-style: none;
+}
+
+#results-content li + li {
+  margin-top: 12px;
+}
+
+#export-actions {
+  justify-content: center;
+}
+
+#export-status {
+  text-align: center;
+}
+
+.leader .row {
+  justify-content: flex-start;
+  align-items: center;
+}
+
+.leader .who {
+  flex: 1;
+  min-width: 0;
+}
+
+.leader strong {
+  font-size: 1.75rem;
+  font-weight: 800;
+}
+
+.rank {
+  display: grid;
+  flex: none;
+  place-items: center;
+}
+
+.rank > * {
+  grid-area: 1 / 1;
+}
+
+.rank m3e-shape {
+  --m3e-shape-size: 40px;
+  --m3e-shape-container-color: var(--md-sys-color-surface-container-highest);
+}
+
+.rank span {
+  position: relative;
+  font-weight: 700;
+}
+
+/* two-line suite titles need a taller header */
+#summary m3e-expansion-panel {
+  --m3e-expansion-header-collapsed-height: 80px;
+  --m3e-expansion-header-expanded-height: 80px;
+}
+
+.leader .row {
+  gap: 12px;
+}
+
+@media (max-width: 480px) {
+  #view-nav {
+    --m3e-nav-rail-compact-width: 84px;
+  }
+
+  .leader {
+    --m3e-card-padding: 0;
+  }
+
+  .leader strong {
+    font-size: 1.25rem;
+  }
+
+  .leader .muted {
+    font-size: 0.75rem;
+  }
+
+  .rank m3e-shape {
+    --m3e-shape-size: 28px;
+  }
+
+  main h2 {
+    font-size: 1.6rem;
+  }
+
+  #export-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  #export-actions > :first-child,
+  #export-actions > :last-child {
+    grid-column: 1 / -1;
+  }
+
+  #export-actions[hidden] {
+    display: none;
+  }
+}
+
+/* landscape phones: give the consent text room */
+@media (max-height: 480px) {
+  #consent-dialog {
+    --m3e-dialog-max-height: calc(100dvh - 8px);
+    --m3e-dialog-header-font-size: 1.1rem;
+    --m3e-dialog-header-line-height: 1.4rem;
+  }
+}
+
 /* greyscale: shape of the pill carries the status, not colour */
 .status-badge:is([data-status="fail"], [data-status="dnf"], [data-status="boot-fail"]) {
   border-color: var(--md-sys-color-on-surface);
@@ -371,12 +550,6 @@ m3e-card {
 @keyframes spin {
   to {
     rotate: 1turn;
-  }
-}
-
-@keyframes breathe {
-  to {
-    scale: 1.04;
   }
 }
 
