@@ -53,6 +53,8 @@ const PRESETS: Record<PresetName, Preset> = {
 const COMMIT = String(import.meta.env.VITE_AXOLOTL_REPOSITORY_COMMIT ?? "unknown");
 const SUITE_SHAPES = ["soft-burst", "flower", "4-sided-cookie", "gem", "sunny", "puffy"] as const;
 
+const IDLE_SHAPES = ["12-sided-cookie", "sunny", "9-sided-cookie", "8-leaf-clover", "soft-burst"] as const;
+
 function byId(id: string): HTMLElement {
   const element = document.getElementById(id);
   if (!element) throw new Error(`Missing interface element: ${id}`);
@@ -108,6 +110,18 @@ function showView(view: ViewName): void {
   }
   updateNav();
 }
+
+// The idle shape keeps morphing so Home does not sit still.
+let idleStep = 0;
+setInterval(() => {
+  if (homeState !== "idle" || currentView !== "home" || document.hidden) return;
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  idleStep += 1;
+  setShape(IDLE_SHAPES[idleStep % IDLE_SHAPES.length]!);
+  document.querySelectorAll(".echo").forEach((echo, index) => {
+    echo.setAttribute("name", IDLE_SHAPES[(idleStep + index + 1) % IDLE_SHAPES.length]!);
+  });
+}, 2600);
 
 function setHome(state: HomeState): void {
   homeState = state;
