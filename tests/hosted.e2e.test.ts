@@ -91,6 +91,18 @@ describe("hosted static app", () => {
     expect(unexpectedErrors()).toEqual([]);
   });
 
+  it("moves navigation to a bottom bar on phones and back", async () => {
+    const size = page.viewportSize()!;
+    await page.setViewportSize({ width: 360, height: 700 });
+    await page.click('#view-bar [data-view="leaderboard"]');
+    expect(await page.locator('[data-view-panel="leaderboard"]').isVisible()).toBe(true);
+    expect(await page.locator("#view-nav").isVisible()).toBe(false);
+    await page.click('#view-bar [data-view="home"]');
+    await page.setViewportSize(size);
+    await page.waitForSelector('#view-nav [data-view="home"][selected]');
+    expect(await page.locator("#view-nav [data-view]").count()).toBe(3);
+  });
+
   it("keeps exactly one variant selected", async () => {
     const chip = page.locator('#preset m3e-filter-chip[value="quick"]');
     await chip.click();

@@ -448,14 +448,6 @@ m3e-card m3e-expansion-panel {
 }
 
 @media (max-width: 480px) {
-  #view-nav {
-    --m3e-nav-rail-compact-width: 84px;
-  }
-
-  .leader {
-    --m3e-card-padding: 0;
-  }
-
   .leader strong {
     font-size: 1.25rem;
   }
@@ -484,6 +476,33 @@ m3e-card m3e-expansion-panel {
 
   #export-actions[hidden] {
     display: none;
+  }
+}
+
+#view-bar {
+  display: none;
+}
+
+@media (max-width: 599px) {
+  .shell {
+    flex-direction: column;
+  }
+
+  #view-nav {
+    display: none;
+  }
+
+  #view-bar {
+    display: block;
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    --m3e-nav-bar-height: 72px;
+    --m3e-nav-bar-container-color: var(--md-sys-color-surface-container);
+  }
+
+  #home {
+    min-height: calc(100dvh - 136px);
   }
 }
 

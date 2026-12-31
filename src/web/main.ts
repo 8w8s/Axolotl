@@ -4,6 +4,7 @@ import "@m3e/web/card";
 import "@m3e/web/chips";
 import "@m3e/web/dialog";
 import "@m3e/web/expansion-panel";
+import "@m3e/web/nav-bar";
 import "@m3e/web/nav-rail";
 import "@m3e/web/shape";
 import "./styles.css";
@@ -530,5 +531,12 @@ for (const item of document.querySelectorAll<HTMLElement>("[data-view]")) {
     showView(view);
   });
 }
+
+// Phones get a bottom bar, wider windows the side rail: same items, moved between the two.
+const compact = matchMedia("(max-width: 599px)");
+const navItems = [...document.querySelectorAll("#view-nav [data-view]")];
+const placeNav = (): void => byId(compact.matches ? "view-bar" : "view-nav").append(...navItems);
+compact.addEventListener("change", placeNav);
+placeNav();
 
 renderResults();
