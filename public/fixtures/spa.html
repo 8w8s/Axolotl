@@ -7,7 +7,8 @@ try {
   document.querySelector("body").dataset.route = "performance";
   const routeMs = performance.now() - start;
   const actual = { routeMs, route: location.search, state: history.state };
-  window.axolotlPublish("performance-spa", { pass: Number.isFinite(routeMs) && routeMs >= 0 && actual.state.route === "performance", actual });
+  const pass = Number.isFinite(routeMs) && routeMs >= 0 && actual.state.route === "performance";
+  window.axolotlRewind().then(() => window.axolotlPublish("performance-spa", { pass, actual }));
 } catch (error) {
   window.axolotlPublish("performance-spa", { pass: false, actual: { error: String(error) } });
 }

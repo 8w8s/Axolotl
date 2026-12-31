@@ -17,6 +17,13 @@
       window.parent.postMessage({ source: "axolotl-fixture", id, value, runId }, "*");
     }
   };
+  // Undo a fixture's pushState so Back leaves the app at once. The Navigation API only
+  // ever steps this frame back, so it cannot navigate the host page.
+  window.axolotlRewind = () => new Promise((resolve) => {
+    if (!window.navigation?.canGoBack) return resolve();
+    setTimeout(resolve, 500);
+    window.navigation.back().finished.then(resolve, resolve);
+  });
   window.addEventListener("message", (event) => {
     const data = event.data;
     if (!data || data.source !== "axolotl-fixture" || typeof data.id !== "string") return;

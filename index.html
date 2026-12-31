@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="dark" />
     <meta name="description" content="Run controlled web proxy compatibility and containment checks in this browsing context." />
+    <meta name="theme-color" content="#131313" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><circle cx='12' cy='12' r='11' fill='%23fff'/><path d='M9 7v10l8-5z' fill='%23131313'/></svg>" />
     <title>Axolotl proxy benchmark</title>
   </head>
   <body>
@@ -27,7 +29,7 @@
                 <strong id="run-percent">0%</strong>
                 <span id="current-check">Preparing</span>
               </div>
-              <div id="score" class="stage-text" role="status"></div>
+              <div id="score" class="stage-text" role="status" tabindex="-1"></div>
             </div>
             <m3e-filter-chip-set id="preset" aria-label="Test variant" hide-selection-indicator>
               <m3e-filter-chip value="quick" selected>Short</m3e-filter-chip>
@@ -62,6 +64,14 @@
         <m3e-nav-bar id="view-bar" aria-label="Axolotl"></m3e-nav-bar>
       </div>
 
+      <m3e-dialog id="clear-dialog" alert>
+        <span slot="header">Clear results?</span>
+        <p>This deletes the result and leaderboard stored in this browser.</p>
+        <div slot="actions">
+          <m3e-button id="clear-cancel" variant="text" autofocus>Cancel</m3e-button>
+          <m3e-button id="clear-confirm" variant="filled">Clear</m3e-button>
+        </div>
+      </m3e-dialog>
       <m3e-dialog id="consent-dialog" dismissible close-label="Close">
         <span slot="header">Before we start</span>
         <div class="consent-body">
@@ -78,7 +88,7 @@
           </m3e-expansion-panel>
         </div>
         <div slot="actions">
-          <m3e-button id="decline-button" variant="text">Cancel</m3e-button>
+          <m3e-button id="decline-button" variant="text" autofocus>Cancel</m3e-button>
           <m3e-button id="consent-button" variant="filled">Agree and start</m3e-button>
         </div>
       </m3e-dialog>

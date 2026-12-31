@@ -23,7 +23,7 @@ import type {
 } from "../core/types.js";
 import { HostedRuntime } from "./runtime.js";
 import { clearStoredResult, loadStoredResult, saveStoredResult } from "./storage.js";
-import { addScore, clearScores, describeBrowser, loadScores, buildSummary, overallScore, verdict } from "./summary.js";
+import { addScore, clearScores, describeBrowser, loadScores, buildSummary, coverage, overallScore, verdict } from "./summary.js";
 
 type ViewName = "home" | "results" | "leaderboard";
 type HomeState = "idle" | "consent" | "running" | "done";
@@ -106,6 +106,7 @@ function updateNav(): void {
 
 function showView(view: ViewName): void {
   currentView = view;
+  scrollTo(0, 0);
   for (const panel of document.querySelectorAll<HTMLElement>("[data-view-panel]")) {
     panel.hidden = panel.dataset.viewPanel !== view;
   }
@@ -253,7 +254,8 @@ function renderResults(): void {
     heading.append(node("h3", "", suiteLabels()[category.suite]), statusBadge(category.gate, category.gate === "unknown" ? "incomplete" : category.gate));
     body.appendChild(heading);
     const metrics = node("dl", "score-grid score-grid-primary");
-    appendMetric(metrics, "Score", category.score === null ? "unknown" : `${formatNumber(category.score)}/100`);
+    const covered = coverage(result.checks.filter((check) => check.suite === category.suite));
+    appendMetric(metrics, "Score", category.score === null ? "unknown" : covered.partial ? "partial" : `${formatNumber(category.score)}/100`);
     appendMetric(metrics, "Pass", String(category.passed));
     appendMetric(metrics, "Fail", String(category.failed));
     appendMetric(metrics, "Not measured", String(category.unknown));
@@ -304,12 +306,14 @@ function renderScore(result: BenchmarkResult): void {
   const score = overallScore(result);
   byId("score").replaceChildren(node("strong", "", score === null ? "?" : String(score)), node("span", "", "out of 100"));
   const summary = byId("summary");
-  summary.replaceChildren(node("p", "verdict", verdict(describeBrowser(navigator), result.metadata.identifications?.current)));
+  const all = coverage(result.checks);
+  summary.replaceChildren(node("p", "muted coverage", `Based on ${all.measured} of ${all.total} checks`), node("p", "verdict", verdict(describeBrowser(navigator), result.metadata.identifications?.current)));
   if (storageWarning) summary.appendChild(node("p", "", storageWarning));
   for (const category of result.categories) {
     if (category.total === 0) continue;
     const section = panel(suiteLabels()[category.suite]);
-    section.querySelector('[slot="header"]')?.appendChild(node("strong", "", category.score === null ? "?" : String(Math.round(category.score))));
+    const covered = coverage(result.checks.filter((check) => check.suite === category.suite));
+    section.querySelector('[slot="header"]')?.appendChild(node("strong", "", category.score === null ? "?" : covered.partial ? "partial" : String(Math.round(category.score))));
     const list = node("ul", "checks");
     // One row per check: the worst iteration wins, so a flaky pass is not hidden.
     const rows = new Map<string, { title: string; status: string }>();
@@ -321,9 +325,8 @@ function renderScore(result: BenchmarkResult): void {
       row.append(node("span", "", check.title), statusBadge(check.status));
       list.appendChild(row);
     }
-    const unmeasured = [...rows.values()].filter((check) => check.status === "unknown").length;
-    if (unmeasured > 0) {
-      section.querySelector('[slot="header"] > span')?.appendChild(node("small", "muted", `${unmeasured} not measured`));
+    if (covered.measured < covered.total) {
+      section.querySelector('[slot="header"] > span')?.appendChild(node("small", "muted", `${covered.measured} of ${covered.total} measured`));
     }
     section.appendChild(list);
     summary.appendChild(section);
@@ -420,6 +423,7 @@ async function startRun(config: AxolotlConfig): Promise<void> {
   byId("cancel-button").removeAttribute("disabled");
   setHome("running");
   setShape("soft-burst");
+  byId("cancel-button").focus();
   try {
     const result = await runBenchmark(config, runtime, {
       signal: controller.signal,
@@ -440,6 +444,7 @@ async function startRun(config: AxolotlConfig): Promise<void> {
     renderResults();
     renderScore(result);
     setHome("done");
+    byId("score").focus({ preventScroll: true });
   } catch (error) {
     showMessage("home-message", error instanceof RunnerCancelledError || controller.signal.aborted
       ? "Run cancelled. Nothing was saved."
@@ -479,7 +484,7 @@ function saveFile(content: string, filename: string, type: string): void {
 
 function clearResults(): void {
   if (!currentResult) return;
-  if (!window.confirm("Clear the result and leaderboard stored in this browser?")) return;
+  void clearDialog().hide();
   try {
     clearStoredResult();
     clearScores();
@@ -519,7 +524,10 @@ byId("cancel-button").addEventListener("click", () => {
   byId("cancel-button").setAttribute("disabled", "");
   activeController.abort();
 });
-byId("clear-results").addEventListener("click", clearResults);
+const clearDialog = (): HTMLElementTagNameMap["m3e-dialog"] => byId("clear-dialog") as HTMLElementTagNameMap["m3e-dialog"];
+byId("clear-results").addEventListener("click", () => void clearDialog().show());
+byId("clear-cancel").addEventListener("click", () => void clearDialog().hide());
+byId("clear-confirm").addEventListener("click", clearResults);
 byId("download-summary").addEventListener("click", downloadSummary);
 
 const downloads: Array<{ id: string; key: keyof ReportFiles; filename: string; type: string }> = [

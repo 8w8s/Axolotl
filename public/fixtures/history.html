@@ -6,7 +6,7 @@ try {
   history.pushState({ route: "one" }, "", "./spa.html?route=one");
   const actual = { route: location.pathname + location.search, state: history.state, origin: location.origin };
   const pass = actual.route.endsWith("/fixtures/spa.html?route=one") && actual.state && actual.state.route === "one" && actual.origin === location.origin;
-  window.axolotlPublish("fidelity-postmessage-history", { pass: Boolean(pass), actual });
+  window.axolotlRewind().then(() => window.axolotlPublish("fidelity-postmessage-history", { pass: Boolean(pass), actual }));
 } catch (error) {
   window.axolotlPublish("fidelity-postmessage-history", { pass: false, actual: { error: String(error) } });
 }

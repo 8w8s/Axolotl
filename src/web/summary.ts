@@ -55,7 +55,18 @@ export function verdict({ browser, os }: { browser: string; os: string }, identi
     return `This looks like the ${identification.engine} proxy running in ${where}.`;
   }
   if (identification.candidates.length > 0) return `This looks like ${where}, with some signs of a proxy.`;
-  return `This looks like a normal ${where}. No proxy detected.`;
+  return `This looks like a normal ${where}. No known proxy engine detected.`;
+}
+
+/** How many distinct checks produced an answer. A score built on a few of them is not a full score. */
+export function coverage(checks: Pick<CheckResult, "id" | "status">[]): { measured: number; total: number; partial: boolean } {
+  const seen = new Map<string, boolean>();
+  for (const check of checks) {
+    if (check.status === "not-applicable") continue;
+    seen.set(check.id, (seen.get(check.id) ?? false) || check.status !== "unknown");
+  }
+  const measured = [...seen.values()].filter(Boolean).length;
+  return { measured, total: seen.size, partial: measured * 2 < seen.size };
 }
 
 // "challenge" is not here: it is the right answer for the controlled challenge check.
@@ -85,6 +96,7 @@ export function buildSummary(result: BenchmarkResult, hints: BrowserHints): unkn
     durationMs: Date.parse(result.finishedAt) - Date.parse(result.startedAt),
     commit: result.metadata.repositoryCommit,
     score: overallScore(result),
+    coverage: coverage(result.checks),
     verdict: verdict(environment, identification),
     ranOn: {
       host: result.metadata.host,
@@ -105,6 +117,7 @@ export function buildSummary(result: BenchmarkResult, hints: BrowserHints): unkn
       suite: category.suite,
       name: suiteLabels()[category.suite],
       score: category.score,
+      coverage: coverage(result.checks.filter((check) => check.suite === category.suite)),
       gate: category.gate,
       passed: category.passed,
       partial: category.partial,

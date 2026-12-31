@@ -123,6 +123,9 @@ describe("hosted static app", () => {
   }, 180000);
 
   it("runs every hosted registry entry and exports four redacted formats", async () => {
+    const app = page.url();
+    await page.goto("about:blank");
+    await page.goto(app, { waitUntil: "load" });
     await startPreset("full");
     await waitForScore(240000);
     await page.click('[data-view="results"]');
@@ -151,6 +154,12 @@ describe("hosted static app", () => {
     expect(result.checks.find((check) => check.id === "performance-load")?.metrics.firstLoadMs).toEqual(expect.any(Number));
     expect(result.checks.find((check) => check.id === "performance-load")?.metrics.secondLoadMs).toEqual(expect.any(Number));
     expect(result.checks.find((check) => check.id === "performance-resources")?.metrics.cpu).toBe("unknown");
+
+    // fixtures rewind their pushState, so one Back leaves the app
+    await page.goBack();
+    expect(page.url()).toBe("about:blank");
+    await page.goForward({ waitUntil: "load" });
+    await page.click('[data-view="results"]');
 
     const reasons = await page.locator("#results-content .issue-heading strong").allTextContents();
     expect(new Set(reasons).size).toBeLessThanOrEqual(reasons.length);
@@ -183,8 +192,8 @@ describe("hosted static app", () => {
       if (filename.endsWith(".md")) expect(content).toContain("# Axolotl results");
     }
 
-    page.once("dialog", (dialog) => void dialog.accept());
     await page.click("#clear-results");
+    await page.click("#clear-confirm");
     await page.waitForSelector('[data-view-panel="results"]:not([hidden])');
     expect(await stored("axolotl.results.v1")).toBeNull();
     expect(await stored("axolotl.leaderboard.v1")).toBeNull();

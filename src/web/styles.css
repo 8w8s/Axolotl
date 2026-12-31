@@ -437,6 +437,15 @@ m3e-card m3e-expansion-panel {
   font-weight: 700;
 }
 
+.coverage {
+  margin: 0;
+  text-align: center;
+}
+
+#score:focus {
+  outline: none;
+}
+
 /* two-line suite titles need a taller header */
 #summary m3e-expansion-panel {
   --m3e-expansion-header-collapsed-height: 80px;
