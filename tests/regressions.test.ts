@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { createServer, request } from "node:http";
+import { Agent, createServer, request } from "node:http";
 import type { Server } from "node:http";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -110,4 +110,17 @@ describe("regressions", () => {
     expect(out.status).toBe(0);
     expect(out.stdout).toContain("Usage:");
   });
+});
+
+it("closes the truncated response so a connection-reusing proxy is not left waiting", async () => {
+  const agent = new Agent({ keepAlive: true }); // how real proxies talk upstream
+  const started = Date.now();
+  await new Promise<void>((resolve, reject) => {
+    request(`${fixtures.primary}/partial`, { agent }, (res) => {
+      res.resume();
+      res.on("close", resolve);
+    }).on("error", reject).end();
+  });
+  agent.destroy();
+  expect(Date.now() - started).toBeLessThan(2000);
 });

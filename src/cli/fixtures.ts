@@ -12,7 +12,8 @@ const CONTENT_TYPES: Record<string, string> = {
   ".js": "text/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".json": "application/json; charset=utf-8",
-  ".txt": "text/plain; charset=utf-8"
+  ".txt": "text/plain; charset=utf-8",
+  ".wasm": "application/wasm"
 };
 
 export interface FixtureServers {
@@ -337,7 +338,8 @@ async function handleFixtureRequest(
     return;
   }
   if (path === "/partial") {
-    res.writeHead(200, { "Content-Type": "text/plain", "Content-Length": "100" });
+    // close, or a proxy that reuses upstream connections waits for the missing bytes forever
+    res.writeHead(200, { "Content-Type": "text/plain", "Content-Length": "100", Connection: "close" });
     res.write("partial");
     res.end();
     return;

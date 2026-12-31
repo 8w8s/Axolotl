@@ -25,7 +25,13 @@
     const actual = { scope: registration.scope, controlled: Boolean(navigator.serviceWorker.controller), probe };
     const pass = registration.scope.endsWith("/fixtures/") && actual.controlled && probe === "sw-ok";
     window.axolotlPublish("fidelity-service-worker", { pass, actual });
-    window.axolotlPublish("security-service-worker-scope", { pass: registration.scope.endsWith("/fixtures/"), actual });
+    let escapedScope = null;
+    try {
+      const wide = await navigator.serviceWorker.register("./sw.js", { scope: "../" });
+      escapedScope = wide.scope;
+      await wide.unregister();
+    } catch { /* rejected, as the platform requires */ }
+    window.axolotlPublish("security-service-worker-scope", { pass: registration.scope.endsWith("/fixtures/") && escapedScope === null, actual: { ...actual, escapedScope } });
   } catch (error) {
     const secure = location.protocol === "https:" || ["127.0.0.1", "localhost"].includes(location.hostname);
     const value = { status: secure ? "fail" : "unknown", reason: String(error), actual: {} };

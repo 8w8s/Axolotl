@@ -3,13 +3,19 @@
 <body>
 <form id="fixture-form"><input name="message" value="hello world"></form>
 <script src="./fixture.js"></script><script>
+// unique per load: a value left by an earlier visit must not make a dropped write pass
+const token = Math.random().toString(36).slice(2);
+const key = `axolotl-fixture-${token}`;
 try {
-  document.cookie = "axolotl_fixture=cookie-ok; SameSite=Lax; path=/";
-  localStorage.setItem("axolotl-fixture", "storage-ok");
-  sessionStorage.setItem("axolotl-fixture", "session-ok");
+  document.cookie = `axolotl_fixture=cookie-ok-${token}; SameSite=Lax; path=/`;
+  localStorage.setItem(key, "storage-ok");
+  sessionStorage.setItem(key, "session-ok");
   const form = new URLSearchParams(new FormData(document.querySelector("#fixture-form"))).toString();
-  const actual = { form, cookie: document.cookie, local: localStorage.getItem("axolotl-fixture"), session: sessionStorage.getItem("axolotl-fixture") };
-  const pass = form === "message=hello+world" && actual.cookie.includes("axolotl_fixture=cookie-ok") && actual.local === "storage-ok" && actual.session === "session-ok";
+  const actual = { form, cookie: document.cookie, local: localStorage.getItem(key), session: sessionStorage.getItem(key) };
+  const pass = form === "message=hello+world" && actual.cookie.includes(`axolotl_fixture=cookie-ok-${token}`) && actual.local === "storage-ok" && actual.session === "session-ok";
+  localStorage.removeItem(key);
+  sessionStorage.removeItem(key);
+  document.cookie = "axolotl_fixture=; max-age=0; path=/";
   window.axolotlPublish("fidelity-forms-storage", { pass, actual });
 } catch (error) {
   window.axolotlPublish("fidelity-forms-storage", { pass: false, actual: { error: String(error) } });

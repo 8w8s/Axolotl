@@ -1,13 +1,27 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>History fixture</title></head>
 <body><script src="./fixture.js"></script><script>
-try {
-  history.replaceState({ route: "start" }, "");
-  history.pushState({ route: "one" }, "", "./spa.html?route=one");
-  const actual = { route: location.pathname + location.search, state: history.state, origin: location.origin };
-  const pass = actual.route.endsWith("/fixtures/spa.html?route=one") && actual.state && actual.state.route === "one" && actual.origin === location.origin;
-  window.axolotlRewind().then(() => window.axolotlPublish("fidelity-postmessage-history", { pass: Boolean(pass), actual }));
-} catch (error) {
-  window.axolotlPublish("fidelity-postmessage-history", { pass: false, actual: { error: String(error) } });
-}
+const messageOrigin = () => new Promise((resolve) => {
+  const timer = setTimeout(() => resolve("no-message"), 1000);
+  window.addEventListener("message", function listen(event) {
+    if (event.data !== "axolotl-self") return;
+    clearTimeout(timer);
+    window.removeEventListener("message", listen);
+    resolve(event.origin);
+  });
+  window.postMessage("axolotl-self", location.origin);
+});
+(async () => {
+  try {
+    const origin = await messageOrigin();
+    history.replaceState({ route: "start" }, "");
+    history.pushState({ route: "one" }, "", "./spa.html?route=one");
+    const actual = { route: location.pathname + location.search, state: history.state, origin: location.origin, messageOrigin: origin };
+    const pass = actual.route.endsWith("/fixtures/spa.html?route=one") && actual.state && actual.state.route === "one" && origin === location.origin;
+    await window.axolotlRewind();
+    window.axolotlPublish("fidelity-postmessage-history", { pass: Boolean(pass), actual });
+  } catch (error) {
+    window.axolotlPublish("fidelity-postmessage-history", { pass: false, actual: { error: String(error) } });
+  }
+})();
 </script></body></html>

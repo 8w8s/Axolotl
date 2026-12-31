@@ -1,11 +1,16 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Frame child</title></head>
 <body data-fixture="child"><p>child-ok</p><script>
+const token = Math.random().toString(36).slice(2);
+const key = `axolotl-frame-${token}`;
 try {
-  localStorage.setItem("axolotl-frame", "frame-storage-ok");
-  document.cookie = "frame_cookie=cookie-ok; SameSite=Lax; path=/";
+  localStorage.setItem(key, "frame-storage-ok");
+  document.cookie = `frame_cookie=cookie-ok-${token}; SameSite=Lax; path=/`;
   parent.postMessage({ source: "axolotl-child-message", id: "iframe-postmessage", value: { child: "child-ok", origin: location.origin } }, "*");
-  parent.postMessage({ source: "axolotl-child-message", id: "iframe-storage", value: { local: localStorage.getItem("axolotl-frame"), cookie: document.cookie } }, "*");
+  const value = { local: localStorage.getItem(key), cookie: document.cookie, cookieKept: document.cookie.includes(`frame_cookie=cookie-ok-${token}`) };
+  localStorage.removeItem(key);
+  document.cookie = "frame_cookie=; max-age=0; path=/";
+  parent.postMessage({ source: "axolotl-child-message", id: "iframe-storage", value }, "*");
 } catch (error) {
   parent.postMessage({ source: "axolotl-child-message", id: "iframe-storage", value: { error: String(error), cookie: "" } }, "*");
 }

@@ -50,7 +50,7 @@ window.addEventListener("message", (event) => {
     const pass = event.origin === location.origin && data.value.child === "child-ok";
     window.axolotlPublish(data.id, { pass, actual: { ...data.value, messageOrigin: event.origin, expectedOrigin: location.origin } });
   } else if (data.id === "iframe-storage") {
-    const pass = data.value.local === "frame-storage-ok" && data.value.cookie.includes("frame_cookie=cookie-ok");
+    const pass = data.value.local === "frame-storage-ok" && data.value.cookieKept === true;
     window.axolotlPublish(data.id, { pass, actual: { ...data.value, messageOrigin: event.origin } });
   }
 });

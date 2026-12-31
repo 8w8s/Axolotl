@@ -11,7 +11,7 @@
     settled = true;
     window.axolotlPublish("fidelity-websocket", value);
   };
-  const timer = setTimeout(() => publish({ status: "unknown", reason: "WebSocket observation timed out", actual: { url } }), 3000);
+  const timer = setTimeout(() => publish({ status: "dnf", reason: "WebSocket echo never arrived", actual: { url } }), 3000);
   try {
     const socket = new WebSocket(url);
     socket.addEventListener("open", () => socket.send("axolotl-websocket"));

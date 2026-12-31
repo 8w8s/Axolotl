@@ -19,6 +19,7 @@ export interface LocalWebServer {
 }
 
 export async function serveWebDirectory(root: string, requestedPort = 4173): Promise<LocalWebServer> {
+  root = resolve(root); // a trailing slash would make every file look outside the root
   const server: Server = createServer(async (req, res) => {
     try {
       const pathname = new URL(req.url ?? "/", "http://local.invalid").pathname;
