@@ -11,6 +11,7 @@
   </head>
   <body>
     <m3e-theme id="theme" color="#808080" variant="monochrome" scheme="dark" contrast="medium" motion="expressive" strong-focus>
+      <noscript><p class="noscript">Axolotl needs JavaScript to run its checks.</p></noscript>
       <a class="skip-link" href="#main">Skip to content</a>
       <div class="shell">
         <m3e-nav-rail id="view-nav" aria-label="Axolotl">
@@ -20,8 +21,8 @@
         </m3e-nav-rail>
 
         <main id="main" tabindex="-1">
+          <h1 class="visually-hidden">Axolotl proxy benchmark</h1>
           <section id="home" data-view-panel="home" data-state="idle" aria-label="Home">
-            <h1 class="visually-hidden">Axolotl proxy benchmark</h1>
             <div class="stage">
               <m3e-shape id="shape" name="12-sided-cookie" aria-hidden="true"></m3e-shape>
               <button id="start-shape" type="button" aria-label="Start test"><svg class="play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button>
@@ -64,7 +65,7 @@
         <m3e-nav-bar id="view-bar" aria-label="Axolotl"></m3e-nav-bar>
       </div>
 
-      <m3e-dialog id="clear-dialog" alert>
+      <m3e-dialog id="clear-dialog">
         <span slot="header">Clear results?</span>
         <p>This deletes the result and leaderboard stored in this browser.</p>
         <div slot="actions">

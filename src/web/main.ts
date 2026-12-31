@@ -23,7 +23,7 @@ import type {
 } from "../core/types.js";
 import { HostedRuntime } from "./runtime.js";
 import { clearStoredResult, loadStoredResult, saveStoredResult } from "./storage.js";
-import { addScore, clearScores, describeBrowser, loadScores, buildSummary, coverage, overallScore, verdict } from "./summary.js";
+import { addScore, clearScores, describeBrowser, loadScores, buildSummary, coverage, failedCount, overallScore, verdict } from "./summary.js";
 
 type ViewName = "home" | "results" | "leaderboard";
 type HomeState = "idle" | "consent" | "running" | "done";
@@ -307,7 +307,7 @@ function renderScore(result: BenchmarkResult): void {
   byId("score").replaceChildren(node("strong", "", score === null ? "?" : String(score)), node("span", "", "out of 100"));
   const summary = byId("summary");
   const all = coverage(result.checks);
-  summary.replaceChildren(node("p", "muted coverage", `Based on ${all.measured} of ${all.total} checks`), node("p", "verdict", verdict(describeBrowser(navigator), result.metadata.identifications?.current)));
+  summary.replaceChildren(node("p", "muted coverage", `Based on ${all.measured} of ${all.total} checks`), node("p", "verdict", verdict(describeBrowser(navigator), result.metadata.identifications?.current, failedCount(result.checks))));
   if (storageWarning) summary.appendChild(node("p", "", storageWarning));
   for (const category of result.categories) {
     if (category.total === 0) continue;

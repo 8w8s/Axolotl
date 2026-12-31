@@ -18,6 +18,7 @@ describe("run summary", () => {
     expect(verdict(where, { ...base, engine: "unknown", candidates: [] })).toContain("normal Chrome on macOS");
     expect(verdict(where, { ...base, engine: "scramjet", candidates: [] })).toContain("scramjet proxy");
     expect(verdict(where)).not.toContain("normal");
+    expect(verdict(where, { ...base, engine: "unknown", candidates: [] }, 2)).toContain("but 2 checks failed");
   });
 
   it("averages measured suites and keeps a ranked local board", () => {

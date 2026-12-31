@@ -446,6 +446,33 @@ m3e-card m3e-expansion-panel {
   outline: none;
 }
 
+/* until the components load, raw markup looks broken: show a loading line instead */
+.shell:has(#shape:not(:defined)) {
+  visibility: hidden;
+}
+
+m3e-theme:has(#shape:not(:defined))::after {
+  content: "Loading";
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #c6c6c6;
+}
+
+@media (scripting: none) {
+  m3e-theme:has(#shape:not(:defined))::after {
+    content: none;
+  }
+}
+
+.noscript {
+  position: relative;
+  z-index: 1;
+  padding: 16px;
+  text-align: center;
+}
+
 /* two-line suite titles need a taller header */
 #summary m3e-expansion-panel {
   --m3e-expansion-header-collapsed-height: 80px;
@@ -507,6 +534,8 @@ m3e-card m3e-expansion-panel {
     bottom: 0;
     z-index: 1;
     --m3e-nav-bar-height: 72px;
+    /* large system fonts would otherwise cut "Leaderboard" off */
+    --m3e-nav-item-label-text-font-size: min(0.75rem, 4.2vw);
     --m3e-nav-bar-container-color: var(--md-sys-color-surface-container);
   }
 

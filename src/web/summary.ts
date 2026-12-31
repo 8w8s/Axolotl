@@ -48,13 +48,14 @@ export function describeBrowser(hints: BrowserHints): { browser: string; os: str
 }
 
 /** Plain-language guess. It never claims certainty: a proxy can fake all of this. */
-export function verdict({ browser, os }: { browser: string; os: string }, identification?: EngineIdentification): string {
+export function verdict({ browser, os }: { browser: string; os: string }, identification?: EngineIdentification, failed = 0): string {
   const where = `${browser} on ${os}`;
   if (!identification) return `This looks like ${where}. Proxy detection was unavailable.`;
   if (identification.engine !== "unknown") {
     return `This looks like the ${identification.engine} proxy running in ${where}.`;
   }
   if (identification.candidates.length > 0) return `This looks like ${where}, with some signs of a proxy.`;
+  if (failed > 0) return `This looks like ${where}, but ${failed} ${failed === 1 ? "check" : "checks"} failed. No known proxy engine detected.`;
   return `This looks like a normal ${where}. No known proxy engine detected.`;
 }
 
@@ -72,6 +73,10 @@ export function coverage(checks: Pick<CheckResult, "id" | "status">[]): { measur
 // "challenge" is not here: it is the right answer for the controlled challenge check.
 const FAILED = new Set(["fail", "partial", "dnf", "boot-fail"]);
 const UNMEASURED = new Set(["unknown", "not-applicable"]);
+
+export function failedCount(checks: Pick<CheckResult, "id" | "status">[]): number {
+  return new Set(checks.filter((check) => FAILED.has(check.status)).map((check) => check.id)).size;
+}
 
 /** One readable JSON file: what ran, what passed, what did not, and our best guess about where. */
 export function buildSummary(result: BenchmarkResult, hints: BrowserHints): unknown {
@@ -97,7 +102,7 @@ export function buildSummary(result: BenchmarkResult, hints: BrowserHints): unkn
     commit: result.metadata.repositoryCommit,
     score: overallScore(result),
     coverage: coverage(result.checks),
-    verdict: verdict(environment, identification),
+    verdict: verdict(environment, identification, failedCount(result.checks)),
     ranOn: {
       host: result.metadata.host,
       browserGuess: environment.browser,
