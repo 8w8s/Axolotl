@@ -152,6 +152,10 @@ describe("hosted static app", () => {
     expect(result.checks.find((check) => check.id === "performance-load")?.metrics.secondLoadMs).toEqual(expect.any(Number));
     expect(result.checks.find((check) => check.id === "performance-resources")?.metrics.cpu).toBe("unknown");
 
+    const reasons = await page.locator("#results-content .issue-heading strong").allTextContents();
+    expect(new Set(reasons).size).toBeLessThanOrEqual(reasons.length);
+    expect(reasons.length).toBeLessThan(result.checks.filter((check) => check.status !== "pass").length);
+
     const saved = await stored("axolotl.results.v1");
     expect(saved).not.toContain("axolotl_fixture=cookie-ok");
     expect(saved).not.toContain("frame_cookie=cookie-ok");

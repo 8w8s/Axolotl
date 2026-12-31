@@ -200,7 +200,7 @@ function renderResults(): void {
     summary.appendChild(gateLine);
   }
   if (storageWarning) summary.appendChild(node("p", "form-error", storageWarning));
-  summary.appendChild(node("p", "muted", "The score on Home is the average of the suite scores. Unknown results are excluded."));
+  summary.appendChild(node("p", "muted", "The score on Home is the average of the suite scores. Unknown results are excluded." + (result.checks.some((check) => check.iteration > 1) ? " Counts include every iteration." : "")));
   container.appendChild(summary);
 
   const identifications = Object.entries(result.metadata.identifications ?? {});
@@ -273,17 +273,26 @@ function renderResults(): void {
   container.appendChild(categories);
 
   const issues = result.checks.filter((check) => check.status !== "pass");
-  const issueSection = panel(`Issues (${issues.length})`);
+  // Iterations repeat the same reason many times, so group by outcome and name the checks once.
+  const groups = new Map<string, { status: string; reason: string; titles: Set<string> }>();
+  for (const check of issues) {
+    const reason = check.reason ?? "No reason was supplied. Inspect the raw result for actual values.";
+    const key = `${check.status}|${reason}`;
+    const group = groups.get(key) ?? { status: check.status, reason, titles: new Set<string>() };
+    group.titles.add(check.title);
+    groups.set(key, group);
+  }
+  const issueSection = panel(`Issues (${new Set(issues.map((check) => check.id)).size})`);
   if (issues.length === 0) {
     issueSection.appendChild(node("p", "", "No failed, challenged, partial, or unknown checks."));
   } else {
     const list = node("ul");
-    for (const check of issues) {
+    for (const group of groups.values()) {
       const item = node("li");
       const line = node("div", "issue-heading");
-      line.append(node("strong", "", `${check.title}, iteration ${check.iteration}`), statusBadge(check.status));
+      line.append(node("strong", "", group.reason), statusBadge(group.status));
       item.appendChild(line);
-      item.appendChild(node("p", "", check.reason ?? "No reason was supplied. Inspect the raw result for actual values."));
+      item.appendChild(node("p", "muted", [...group.titles].join(", ")));
       list.appendChild(item);
     }
     issueSection.appendChild(list);
@@ -300,9 +309,6 @@ function renderScore(result: BenchmarkResult): void {
   for (const category of result.categories) {
     if (category.total === 0) continue;
     const section = panel(suiteLabels()[category.suite]);
-    if (category.unknown > 0) {
-      section.querySelector('[slot="header"] > span')?.appendChild(node("small", "muted", `${category.unknown} not measured`));
-    }
     section.querySelector('[slot="header"]')?.appendChild(node("strong", "", category.score === null ? "?" : String(Math.round(category.score))));
     const list = node("ul", "checks");
     // One row per check: the worst iteration wins, so a flaky pass is not hidden.
@@ -314,6 +320,10 @@ function renderScore(result: BenchmarkResult): void {
       const row = node("li", "row");
       row.append(node("span", "", check.title), statusBadge(check.status));
       list.appendChild(row);
+    }
+    const unmeasured = [...rows.values()].filter((check) => check.status === "unknown").length;
+    if (unmeasured > 0) {
+      section.querySelector('[slot="header"] > span')?.appendChild(node("small", "muted", `${unmeasured} not measured`));
     }
     section.appendChild(list);
     summary.appendChild(section);
