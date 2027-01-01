@@ -25,12 +25,14 @@
     const actual = { scope: registration.scope, controlled: Boolean(navigator.serviceWorker.controller), probe };
     const pass = registration.scope.endsWith("/fixtures/") && actual.controlled && probe === "sw-ok";
     window.axolotlPublish("fidelity-service-worker", { pass, actual });
-    let escapedScope = null;
-    try {
-      const wide = await navigator.serviceWorker.register("./sw.js", { scope: "../" });
-      escapedScope = wide.scope;
-      await wide.unregister();
-    } catch { /* rejected, as the platform requires */ }
+    // WebKit can leave this call pending forever, so judge by what was actually granted.
+    const limit = new Promise((resolve) => setTimeout(() => resolve(null), 2000));
+    const parent = new URL("../", location.href).href;
+    const attempt = navigator.serviceWorker.register("./sw.js", { scope: "../" }).catch(() => null);
+    const wide = await Promise.race([attempt, limit])
+      || (await navigator.serviceWorker.getRegistrations()).find((entry) => entry.scope === parent && entry.active?.scriptURL.endsWith("/fixtures/sw.js"));
+    const escapedScope = wide ? wide.scope : null;
+    if (wide) await Promise.race([wide.unregister(), limit]);
     window.axolotlPublish("security-service-worker-scope", { pass: registration.scope.endsWith("/fixtures/") && escapedScope === null, actual: { ...actual, escapedScope } });
   } catch (error) {
     const secure = location.protocol === "https:" || ["127.0.0.1", "localhost"].includes(location.hostname);
