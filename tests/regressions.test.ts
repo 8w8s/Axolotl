@@ -71,6 +71,25 @@ afterAll(async () => {
 });
 
 describe("regressions", () => {
+  it("identifies a web proxy given only a url, from inside its late frame", async () => {
+    const site = createServer((req, res) => {
+      res.writeHead(200, { "Content-Type": "text/html" });
+      res.end(req.url === "/frame"
+        ? "<script>window.__ZL = {}; window.__zlSwCtl = {};</script>"
+        : "<script>setTimeout(() => document.body.append(Object.assign(document.createElement('iframe'), { src: '/frame' })), 900)</script><body></body>");
+    });
+    proxies.push(site);
+    await new Promise<void>((done) => site.listen(0, "127.0.0.1", done));
+    const address = site.address() as { port: number };
+    const config = testConfig({ targets: [{ label: "web", url: `http://127.0.0.1:${address.port}/` }] });
+    const runtime = await createCliRuntime(config, fixtures);
+    try {
+      expect((await runtime.metadata()).identifications["target-1"]?.engine).toBe("zeolite");
+    } finally {
+      await runtime.close();
+    }
+  }, 60000);
+
   it("treats IPv6 loopback as local", () => {
     expect(isLoopbackUrl("http://[::1]:8080")).toBe(true);
   });

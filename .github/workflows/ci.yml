@@ -31,3 +31,34 @@ jobs:
         run: npm test
       - name: Build
         run: npm run build
+
+  browsers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [firefox, webkit]
+    steps:
+      - uses: actions/checkout@v6.0.3
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: npm run build
+      - run: node tests/browsers.mjs ${{ matrix.browser }}
+
+  # Engine detection is a list of another project's internal names. Go red when they are renamed.
+  zeolite-drift:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the detector's names against Zeolite's published bundle
+        run: |
+          for file in bootstrap.js bootstrap-postmsg.js sw.js; do
+            curl -fsSL "https://raw.githubusercontent.com/8w8s/Zeolite/dist/$file" >> bundle.js
+          done
+          for name in __ZL __zlVO __zlSwCtl __zlNativePM __zlLocation __zl_navh__; do
+            grep -qwF "$name" bundle.js || { echo "::error::Zeolite no longer ships $name"; exit 1; }
+          done

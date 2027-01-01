@@ -108,7 +108,8 @@ export class CliRuntime implements Runtime {
     }
     const identifications: RunMetadata["identifications"] = {};
     for (const target of resolveTargets(this.config, "cli")) {
-      if (target.kind === "native") continue;
+      // A web proxy is configured by url alone, so it counts as "native" and still needs a look.
+      if (target.baselineFor || target.id === "native") continue;
       identifications[target.id] = await this.identify(target);
     }
     return {
@@ -195,11 +196,25 @@ export class CliRuntime implements Runtime {
           waitUntil: "load",
           timeout: this.config.timeoutMs
         });
-        sources.push(await page.evaluate(collectBrowserEvidence, {
+        const options = {
           fixtureBase: external ? null : new URL("/", base).href,
           timeoutMs: this.config.timeoutMs,
           bodyLimit: IDENTIFICATION_BODY_LIMIT
-        }));
+        };
+        if (!external) {
+          sources.push(await page.evaluate(collectBrowserEvidence, options));
+        } else {
+          // Web proxies put the site in a frame that appears after their service worker takes over.
+          const deadline = Date.now() + Math.min(10000, this.config.timeoutMs);
+          let frames: IdentificationEvidence[] = [];
+          do {
+            await page.waitForTimeout(500);
+            frames = (await Promise.all(page.frames().map((frame) =>
+              frame.evaluate(collectBrowserEvidence, options).catch(() => undefined)
+            ))).filter((evidence): evidence is IdentificationEvidence => evidence !== undefined);
+          } while (Date.now() < deadline && identifyEngine(mergeIdentificationEvidence(frames)).engine === "unknown");
+          sources.push(...frames);
+        }
       } catch {
         sources.push({ collectionErrors: ["Browser identification evidence was unavailable"] });
       } finally {
