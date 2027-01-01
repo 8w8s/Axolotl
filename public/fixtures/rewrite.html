@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Script rewriting fixture</title></head>
+<body><script src="./fixture.js"></script><script>
+(async () => {
+  const actual = {};
+  try {
+    const record = { location: 1, top: 2, parent: 3 };
+    const { location: renamed, top, parent } = record;
+    actual.properties = record.location === 1 && renamed === 1 && top === 2 && parent === 3;
+    actual.shorthand = ((location) => ({ location }))("local").location === "local";
+    actual.literal = "window.location.href" === atob("d2luZG93LmxvY2F0aW9uLmhyZWY=");
+    function probe(source) { return source.location; }
+    actual.functionSource = probe.toString().includes("source.location");
+    actual.evaluated = eval("location.href") === location.href;
+    actual.constructed = new Function("return document.location.origin")() === location.origin;
+    actual.dynamicImport = (await import("./module.js")).moduleValue === "module-ok";
+    window.axolotlPublish("fidelity-script-rewrite", { pass: Object.values(actual).every((value) => value === true), actual });
+  } catch (error) {
+    window.axolotlPublish("fidelity-script-rewrite", { pass: false, actual: { ...actual, error: String(error) } });
+  }
+})();
+</script></body></html>

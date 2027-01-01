@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Blob and data URL fixture</title></head>
+<body><script src="./fixture.js"></script><script>
+(async () => {
+  const actual = {};
+  try {
+    const url = URL.createObjectURL(new Blob(["blob-ok"]));
+    actual.blobFetch = await (await fetch(url)).text() === "blob-ok";
+    URL.revokeObjectURL(url);
+    actual.dataFetch = await (await fetch("data:text/plain,data-ok")).text() === "data-ok";
+    actual.dataImport = (await import("data:text/javascript,export default 7")).default === 7;
+    const source = URL.createObjectURL(new Blob(["onmessage = (event) => postMessage(event.data * 2)"], { type: "text/javascript" }));
+    const worker = new Worker(source);
+    actual.blobWorker = await new Promise((resolve) => {
+      setTimeout(() => resolve(false), 3000);
+      worker.onerror = () => resolve(false);
+      worker.onmessage = (event) => resolve(event.data === 42);
+      worker.postMessage(21);
+    });
+    worker.terminate();
+    URL.revokeObjectURL(source);
+    window.axolotlPublish("fidelity-blob-data", { pass: Object.values(actual).every((value) => value === true), actual });
+  } catch (error) {
+    window.axolotlPublish("fidelity-blob-data", { pass: false, actual: { ...actual, error: String(error) } });
+  }
+})();
+</script></body></html>

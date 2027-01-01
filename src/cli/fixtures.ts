@@ -256,6 +256,20 @@ async function handleFixtureRequest(
     send(res, 200, String(Buffer.byteLength(body)));
     return;
   }
+  if (path === "/cookie/set") {
+    const value = (url.searchParams.get("v") ?? "").replace(/[^a-z0-9-]/gi, "");
+    res.writeHead(204, { "Set-Cookie": [`axo_plain=${value}; Path=/; SameSite=Lax`, `axo_hidden=${value}; Path=/; SameSite=Lax; HttpOnly`], "Cache-Control": "no-store" });
+    res.end();
+    return;
+  }
+  if (path === "/sse") {
+    res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store" });
+    res.write("data: axolotl-1\n\n");
+    // Stays open: a proxy that waits for the end before forwarding delivers nothing in time.
+    const end = setTimeout(() => res.end(), 10000);
+    res.on("close", () => clearTimeout(end));
+    return;
+  }
   if (path === "/download") {
     send(res, 200, "axolotl-download", { "Content-Disposition": "attachment; filename=\"axolotl-fixture.txt\"" });
     return;

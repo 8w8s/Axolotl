@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>URL masking fixture</title></head>
+<body><a id="static" href="./next.html?q=1#frag">next</a><form id="form" action="./submit"></form>
+<script src="./fixture.js"></script><script>
+(async () => {
+  const actual = {};
+  try {
+    const byId = (id) => document.getElementById(id);
+    actual.staticHref = byId("static").getAttribute("href") === "./next.html?q=1#frag";
+    actual.staticAction = byId("form").getAttribute("action") === "./submit";
+    for (const [tag, name] of [["a", "href"], ["img", "src"], ["script", "src"], ["link", "href"], ["form", "action"], ["iframe", "src"]]) {
+      const element = document.createElement(tag);
+      element.setAttribute(name, "./asset?x=1");
+      actual[`${tag}Attribute`] = element.getAttribute(name) === "./asset?x=1";
+      actual[`${tag}Property`] = element[name] === new URL("./asset?x=1", location.href).href;
+    }
+    const holder = document.createElement("div");
+    holder.innerHTML = '<a href="./inner">x</a>';
+    actual.innerHtml = holder.innerHTML === '<a href="./inner">x</a>';
+    actual.documentUrl = document.URL === location.href;
+    actual.baseUri = document.baseURI === location.href.split("#")[0];
+    actual.stack = new Error().stack.includes(location.origin + "/");
+    window.axolotlPublish("fidelity-url-masking", { pass: Object.values(actual).every((value) => value === true), actual });
+  } catch (error) {
+    window.axolotlPublish("fidelity-url-masking", { pass: false, actual: { ...actual, error: String(error) } });
+  }
+})();
+</script></body></html>

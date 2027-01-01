@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Event stream fixture</title></head>
+<body><script src="./fixture.js"></script><script>
+(async () => {
+  const actual = {};
+  try {
+    const source = new EventSource("/sse");
+    actual.deliveredWhileOpen = await new Promise((resolve) => {
+      setTimeout(() => resolve(false), 3000);
+      source.onmessage = (event) => resolve(event.data === "axolotl-1" && source.readyState === 1);
+    });
+    source.close();
+    window.axolotlPublish("fidelity-event-stream", { pass: Object.values(actual).every((value) => value === true), actual });
+  } catch (error) {
+    window.axolotlPublish("fidelity-event-stream", { pass: false, actual: { ...actual, error: String(error) } });
+  }
+})();
+</script></body></html>

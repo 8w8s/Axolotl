@@ -143,7 +143,7 @@ describe("hosted static app", () => {
     expect(result.metadata.contextIsolation).toBe("iframe");
     expect(result.metadata.proxyHooksMayAffectHarness).toBe(true);
     expect(result.metadata.identifications.current?.engine).toBe("unknown");
-    expect(result.checks).toHaveLength(117);
+    expect(result.checks).toHaveLength(135);
     expect(result.checks.find((check) => check.id === "fidelity-dom")?.status).toBe("pass");
     expect(result.checks.find((check) => check.id === "redirect-meta-js")?.status).toBe("pass");
     expect(result.checks.find((check) => check.id === "reliability-timeout")?.status).toBe("pass");
@@ -187,7 +187,7 @@ describe("hosted static app", () => {
       expect(content.length).toBeGreaterThan(20);
       expect(content).not.toContain("axolotl_fixture=cookie-ok");
       if (filename.endsWith(".json")) expect(JSON.parse(content).runId).toBe(result.runId);
-      if (filename.endsWith(".jsonl")) expect(content.trim().split("\n")).toHaveLength(117);
+      if (filename.endsWith(".jsonl")) expect(content.trim().split("\n")).toHaveLength(135);
       if (filename.endsWith(".csv")) expect(content.startsWith("run_id,config_hash,check_id")).toBe(true);
       if (filename.endsWith(".md")) expect(content).toContain("# Axolotl results");
     }

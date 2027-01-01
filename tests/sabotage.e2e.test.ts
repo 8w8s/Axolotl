@@ -20,6 +20,13 @@ afterAll(async () => {
 });
 
 const CASES: Array<[string, string, string, string]> = [
+  ["a rewritten URL attribute read back", "urls.html", "fidelity-url-masking",
+    "const g = Element.prototype.getAttribute; Element.prototype.getAttribute = function (n) { const v = g.call(this, n); return n === 'href' && v ? '/proxy/' + v : v; };"],
+  ["rewritten function source", "rewrite.html", "fidelity-script-rewrite",
+    "const t = Function.prototype.toString; Function.prototype.toString = function () { return t.call(this).replaceAll('.location', '.__location'); };"],
+  ["a stripped integrity attribute", "integrity.html", "fidelity-integrity",
+    "const g = Element.prototype.getAttribute; Element.prototype.getAttribute = function (n) { return n === 'integrity' ? null : g.call(this, n); };"],
+  ["a broken blob worker", "blob.html", "fidelity-blob-data", "window.Worker = class { postMessage() {} terminate() {} };"],
   ["dropped localStorage writes", "forms.html", "fidelity-forms-storage", "Storage.prototype.setItem = function () {};"],
   ["dropped cookie writes", "forms.html", "fidelity-forms-storage",
     "const d = Object.getOwnPropertyDescriptor(Document.prototype, 'cookie'); Object.defineProperty(Document.prototype, 'cookie', { get: d.get, set() {}, configurable: true });"],

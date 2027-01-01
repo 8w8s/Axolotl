@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Subresource integrity fixture</title></head>
+<body><script id="signed" src="./signed.js" integrity="sha384-P2WMMBunY5AwvJOCaB6VBJpytNI0V2eO+kr/QZYgY0tndNmIlNDHjOjJd78JNP1D"></script>
+<script src="./fixture.js"></script><script>
+(async () => {
+  const actual = {};
+  try {
+    const integrity = "sha384-P2WMMBunY5AwvJOCaB6VBJpytNI0V2eO+kr/QZYgY0tndNmIlNDHjOjJd78JNP1D";
+    actual.scriptRan = window.__axolotlSigned?.() === location.href;
+    actual.attribute = document.getElementById("signed").getAttribute("integrity") === integrity;
+    actual.fetched = (await fetch("./signed.js", { integrity, cache: "no-store" })).ok;
+    window.axolotlPublish("fidelity-integrity", { pass: Object.values(actual).every((value) => value === true), actual });
+  } catch (error) {
+    window.axolotlPublish("fidelity-integrity", { pass: false, actual: { ...actual, error: String(error) } });
+  }
+})();
+</script></body></html>

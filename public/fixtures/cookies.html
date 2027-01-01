@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>HTTP cookie fixture</title></head>
+<body><script src="./fixture.js"></script><script>
+(async () => {
+  const actual = {};
+  try {
+    const token = crypto.randomUUID().slice(0, 8);
+    await fetch(`/cookie/set?v=${token}`, { cache: "no-store" });
+    const sent = (await (await fetch("/echo", { cache: "no-store" })).json()).headers.cookie || "";
+    actual.plainSent = sent.includes(`axo_plain=${token}`);
+    actual.httpOnlySent = sent.includes(`axo_hidden=${token}`);
+    actual.plainReadable = document.cookie.includes(`axo_plain=${token}`);
+    actual.httpOnlyHidden = !document.cookie.includes("axo_hidden");
+    window.axolotlPublish("fidelity-http-cookies", { pass: Object.values(actual).every((value) => value === true), actual });
+  } catch (error) {
+    window.axolotlPublish("fidelity-http-cookies", { pass: false, actual: { ...actual, error: String(error) } });
+  }
+})();
+</script></body></html>
